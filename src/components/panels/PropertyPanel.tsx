@@ -3,7 +3,10 @@ import { useRef } from "react";
 import { NODES } from "@/components/nodes/registry";
 import type { NodeFormProps } from "@/components/nodes/types";
 import { Button } from "@/components/ui/button";
+import { PanelToggle } from "@/components/editor/PanelToggle";
+import { cn } from "@/lib/utils";
 import { useEditor, useSelectedNode } from "@/stores/editor";
+import { useLayout } from "@/stores/layout";
 import { problems } from "@/shared/validate";
 import type { NodeType } from "@/shared/types";
 import { CardHelp } from "./CardHelp";
@@ -19,11 +22,40 @@ export function PropertyPanel() {
   const updateNode = useEditor((s) => s.updateNode);
   const removeNode = useEditor((s) => s.removeNode);
   const lastField = useRef<Field | null>(null);
+  const open = useLayout((s) => s.rightOpen);
+  const toggle = useLayout((s) => s.toggle);
+
+  // diperkecil: strip tipis berisi nama kartu terpilih (dan ⚠ kalau isiannya belum lengkap); klik untuk membuka
+  if (!open) {
+    const title = node ? String(node.data.name || NODES[node.type].title) : "Properti";
+    const warn = node ? problems(node).length > 0 : false;
+    return (
+      <aside className={cn(PANEL, "flex flex-col items-center gap-3 overflow-hidden px-1.5 py-3")}>
+        <PanelToggle side="right" />
+        <button
+          type="button"
+          onClick={() => toggle("right")}
+          title="Buka panel properti"
+          className="flex min-h-0 items-center gap-1.5 text-[13px] font-semibold text-muted [writing-mode:vertical-rl] hover:text-ink"
+        >
+          <span className="truncate">{title}</span>
+          {warn && <span className="text-danger" title="Isian kartu belum lengkap">⚠</span>}
+        </button>
+      </aside>
+    );
+  }
+
+  const header = (title: string) => (
+    <div className="mb-2.5 flex items-center justify-between gap-2">
+      <h2 className="min-w-0 truncate font-display text-[13px] font-semibold text-muted">{title}</h2>
+      <PanelToggle side="right" className="-mr-1.5" />
+    </div>
+  );
 
   if (!node) {
     return (
       <aside className={PANEL}>
-        <h2 className="mb-2.5 font-display text-[13px] font-semibold text-muted">Properti</h2>
+        {header("Properti")}
         <p className="text-muted">Pilih sebuah kartu untuk mengatur isinya.</p>
       </aside>
     );
@@ -42,7 +74,7 @@ export function PropertyPanel() {
         }
       }}
     >
-      <h2 className="mb-2.5 font-display text-[13px] font-semibold text-muted">{def.title}</h2>
+      {header(def.title)}
       <CardHelp key={`help-${node.type}`} type={node.type} />
       <Form key={node.id} nodeId={node.id} workflowId={workflowId} data={node.data} update={(fn) => updateNode(node.id, fn)} />
       {issues.length > 0 && (

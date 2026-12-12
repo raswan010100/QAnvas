@@ -25,6 +25,7 @@ const SHORTCUTS: [string, string][] = [
   ["Lihat semua kartu", "tombol Paskan (ikon kotak) di pojok kanan bawah"],
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
   ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],
+  ["Perkecil panel kiri / kanan", "tombol panel di pojok atas daftar kartu atau panel properti; klik lagi untuk membuka"],
   ["Simpan", "otomatis setiap ada perubahan"],
 ];
 
