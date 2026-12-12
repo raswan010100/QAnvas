@@ -1,0 +1,29 @@
+{
+  "name": "qa-flow",
+  "version": "0.1.0",
+  "description": "QA automation workflow builder (Express + Playwright)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "postinstall": "playwright install chromium"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "basic-ftp": "^6.2.6",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "mssql": "^12.8.4",
+    "multer": "^2.5.0",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1",
+    "playwright": "^1.66.0",
+    "ssh2-sftp-client": "^13.0.1",
+    "unpdf": "^3.0.0"
+  }
+}

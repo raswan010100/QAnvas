@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA Flow Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: alat kerja teknis, tenang dan presisi
+   IDEA: kanvas node seperti n8n / datasheet teknik
+   PICTURE: kanvas bergrid dengan kartu tersambung kabel bezier
+   COLOUR and TYPE: cobalt #1240e0, hijau unggah, oranye skenario; Space Grotesk + Inter
+   LAYOUT: palet kiri, kanvas tengah, panel properti kanan, log bawah */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ff,#0a0d18);--cv:light-dark(#f7f8fc,#0f1322);--pn:light-dark(#fff,#141a2c);--ink:light-dark(#10131c,#e8ebf5);--mut:light-dark(#5b6378,#8d96ad);--ln:light-dark(#d6dbea,#252d45);--ac:#1240e0;--up:#0e9f6e;--sc:#e46a0c;--dl:#0284c7;--gn:#c026d3;--db:#0d9488;--rf:#4f46e5;--vf:#16a34a;--st:#7c3aed;--err:#d92d4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--pn);border-radius:8px;padding:8px 12px;min-height:38px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--ac);color:#fff;flex-wrap:wrap}
+header h1{font:600 19px/1 'Space Grotesk',sans-serif;margin:0 auto 0 0}
+header button{background:#ffffff1f;border-color:#ffffff40;color:#fff}
+header .run{background:#fff;color:var(--ac);font-weight:600}
+.app{display:grid;grid-template-columns:200px 1fr 330px;grid-template-rows:1fr 150px;height:100%;overflow:hidden}
+.pal{grid-column:1;grid-row:1/3;background:var(--pn);border-right:1px solid var(--ln);padding:14px;overflow:auto}
+.pal h2,.side h2{font:600 13px 'Space Grotesk',sans-serif;color:var(--mut);margin:0 0 10px}
+.tpl{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--ln);border-radius:10px;margin-bottom:8px;cursor:grab;background:var(--cv);user-select:none}
+.tpl i,.node .ic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:#fff;font:600 13px 'Space Grotesk';font-style:normal;flex:none}
+.tpl small{display:block;color:var(--mut);font-size:12px;line-height:1.3}
+.hint{font-size:12px;color:var(--mut);margin-top:14px}
+.cv{grid-column:2;grid-row:1;position:relative;overflow:hidden;background:var(--cv) radial-gradient(circle,var(--ln) 1.2px,transparent 1.3px) 0 0/22px 22px;cursor:grab}
+.cv.pan{cursor:grabbing}
+#world{position:absolute;inset:0;transform-origin:0 0}
+#wires{position:absolute;left:0;top:0;width:6000px;height:4000px;overflow:visible;pointer-events:none}
+#wires path{fill:none;stroke:var(--mut);stroke-width:2.5;pointer-events:stroke;cursor:pointer}
+#wires path:hover{stroke:var(--err);stroke-width:4}
+#wires path.tmp{stroke:var(--ac);stroke-dasharray:6 5;pointer-events:none}
+#wires path.live{stroke:var(--ac);stroke-width:3.5}
+.node{position:absolute;width:220px;background:var(--pn);border:1.5px solid var(--ln);border-radius:12px;box-shadow:0 4px 14px #0a0d1822;cursor:move;user-select:none}
+.node.sel{border-color:var(--ac);box-shadow:0 0 0 3px #1240e033}
+.node.run{border-color:#f5b400;box-shadow:0 0 0 4px #f5b40055}
+.node.ok{border-color:var(--up)}.node.bad{border-color:var(--err)}
+.node .hd{display:flex;gap:9px;align-items:center;padding:10px 12px}
+.node b{font:600 14px 'Space Grotesk';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.node .warn{font-size:11.5px;color:var(--err);padding:0 12px 9px}
+.port{position:absolute;top:22px;width:16px;height:16px;border-radius:50%;background:var(--pn);border:2.5px solid var(--mut);cursor:crosshair}
+.port.in{left:-9px}.port.out{right:-9px}.port:hover{border-color:var(--ac);background:var(--ac)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);pointer-events:none;text-align:center}
+.side{grid-column:3;grid-row:1/3;background:var(--pn);border-left:1px solid var(--ln);padding:16px;overflow:auto}
+.f{margin-bottom:12px}.f label{display:block;font-size:12.5px;font-weight:500;margin-bottom:4px;color:var(--mut)}
+.f input,.f select,.f textarea{width:100%;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--cv);font-size:14px;min-height:38px}
+.row2{display:grid;grid-template-columns:1fr 90px;gap:8px}
+.pw{display:flex;gap:6px}.pw button{flex:none;padding:0 10px}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;background:var(--cv)}.seg button.on{background:var(--ac);color:#fff}
+.step{border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.step .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.step .top span{font:600 12px 'Space Grotesk';color:var(--sc);flex:none}
+.step select,.step input{width:100%;padding:6px 8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font-size:13.5px;margin-top:5px}
+.step input.x{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+.mini{min-height:30px;padding:2px 8px;font-size:12px}
+.del{color:var(--err)}
+.log{grid-column:2;grid-row:2;background:#0a0d18;color:#cfd6ea;font:12.5px/1.6 'JetBrains Mono',monospace;padding:10px 14px;overflow:auto;border-top:1px solid var(--ln)}
+.log .g{color:#3ddc97}.log .y{color:#f5b400}.log .r{color:#ff6b81}
+.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:9;padding:16px}
+.modal.on{display:grid}.modal>div{background:var(--pn);border-radius:12px;padding:16px;width:min(680px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px}
+.modal textarea{flex:1;min-height:320px;font:12.5px 'JetBrains Mono',monospace;padding:10px;border:1px solid var(--ln);border-radius:8px;background:var(--cv)}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:auto 55vh auto 140px;overflow:auto}body{overflow:auto;height:auto}.pal{grid-column:1;grid-row:auto;display:flex;gap:8px;overflow-x:auto}.pal h2,.hint{display:none}.tpl{flex:none;margin:0}.cv{grid-column:1;grid-row:auto}.side{grid-column:1;grid-row:auto}.log{grid-column:1;grid-row:auto}}
+</style>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--ac);color:#fff;flex-wrap:wrap}
+header h1{font:600 19px/1 'Space Grotesk',sans-serif;margin:0}
+header button{background:#ffffff1f;border-color:#ffffff40;color:#fff}
+header .run{background:#fff;color:var(--ac);font-weight:600}
+.wf{display:flex;gap:6px;align-items:center;margin-right:auto;flex-wrap:wrap}
+.wf select,.wf input{background:#ffffff1f;border:1px solid #ffffff40;color:#fff;border-radius:8px;padding:7px 10px;min-height:38px}
+.wf select option{color:#10131c}.wf input{width:200px}
+#saveSt{font-size:12px;opacity:.8;min-width:80px}
+header button:disabled{opacity:.5;cursor:wait}
+.log a{color:#7aa2ff}
+.app{display:grid;grid-template-columns:200px 1fr 330px;grid-template-rows:1fr 170px;height:100%;overflow:hidden}
+.pal{grid-column:1;grid-row:1/3;background:var(--pn);border-right:1px solid var(--ln);padding:14px;overflow:auto}
+.pal h2,.side h2{font:600 13px 'Space Grotesk',sans-serif;color:var(--mut);margin:0 0 10px}
+.tpl{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--ln);border-radius:10px;margin-bottom:8px;cursor:grab;background:var(--cv);user-select:none}
+.tpl i,.node .ic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:#fff;font:600 13px 'Space Grotesk';font-style:normal;flex:none}
+.tpl small{display:block;color:var(--mut);font-size:12px;line-height:1.3}
+.hint{font-size:12px;color:var(--mut);margin-top:14px}
+.cv{grid-column:2;grid-row:1;position:relative;overflow:hidden;background:var(--cv) radial-gradient(circle,var(--ln) 1.2px,transparent 1.3px) 0 0/22px 22px;cursor:grab}
+.cv.pan{cursor:grabbing}
+#world{position:absolute;inset:0;transform-origin:0 0}
+#wires{position:absolute;left:0;top:0;width:6000px;height:4000px;overflow:visible;pointer-events:none}
+#wires path{fill:none;stroke:var(--mut);stroke-width:2.5;pointer-events:stroke;cursor:pointer}
+#wires path:hover{stroke:var(--err);stroke-width:4}
+#wires path.tmp{stroke:var(--ac);stroke-dasharray:6 5;pointer-events:none}
+#wires path.live{stroke:var(--ac);stroke-width:3.5}
+.node{position:absolute;width:220px;background:var(--pn);border:1.5px solid var(--ln);border-radius:12px;box-shadow:0 4px 14px #0a0d1822;cursor:move;user-select:none}
+.node.sel{border-color:var(--ac);box-shadow:0 0 0 3px #1240e033}
+.node.running{border-color:#f5b400;box-shadow:0 0 0 4px #f5b40055}
+.node.ok{border-color:var(--up)}.node.failed{border-color:var(--err);box-shadow:0 0 0 4px #d92d4a33}
+.node .hd{display:flex;gap:9px;align-items:center;padding:10px 12px}
+.node b{font:600 14px 'Space Grotesk';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.node .warn{font-size:11.5px;color:var(--err);padding:0 12px 9px}
+.port{position:absolute;top:22px;width:16px;height:16px;border-radius:50%;background:var(--pn);border:2.5px solid var(--mut);cursor:crosshair}
+.port.in{left:-9px}.port.out{right:-9px}.port:hover{border-color:var(--ac);background:var(--ac)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);pointer-events:none;text-align:center}
+.side{grid-column:3;grid-row:1/3;background:var(--pn);border-left:1px solid var(--ln);padding:16px;overflow:auto}
+.f{margin-bottom:12px}.f label{display:block;font-size:12.5px;font-weight:500;margin-bottom:4px;color:var(--mut)}
+.f input,.f select,.f textarea{width:100%;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--cv);font-size:14px;min-height:38px}
+.f textarea{min-height:140px;font:12.5px/1.5 'JetBrains Mono',monospace;resize:vertical}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 12px}.chk input{width:18px;height:18px;flex:none;min-height:0}
+.col{border:1px solid var(--ln);border-left:3px solid var(--gn);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.col .top{display:flex;gap:6px;align-items:center}
+.col input,.col select{width:100%;padding:6px 8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font-size:13.5px;margin-top:6px;min-height:34px}
+.col .top input{margin-top:0;font-weight:600}.col .top select{margin-top:0}
+.col small{display:block;color:var(--mut);font-size:11.5px;margin-top:4px}
+.qry{border:1px solid var(--ln);border-left:3px solid var(--db);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.qry .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}.qry .top span{font:600 12px 'Space Grotesk';color:var(--db);flex:1}
+.qry textarea{width:100%;min-height:78px;padding:8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font:12.5px/1.5 'JetBrains Mono',monospace;resize:vertical}
+.qry select,.qry input{width:100%;padding:6px 8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font-size:13.5px;margin-top:6px;min-height:34px}
+.dbres{font-size:12.5px;margin:-4px 0 12px}
+.logw{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-height:0;background:#0a0d18;border-top:1px solid var(--ln)}
+.logw .log{flex:1;min-height:0;border-top:0}
+.ltabs{display:flex;gap:2px;padding:6px 10px 0;background:#0a0d18}
+.ltabs button{background:none;border:0;color:#8d96ad;min-height:28px;padding:2px 10px;border-radius:6px 6px 0 0;font:600 12px Inter,sans-serif}
+.ltabs button.on{background:#141a2c;color:#fff}
+.vtab{width:100%;border-collapse:collapse;font:12px 'JetBrains Mono',monospace}.vtab td{padding:3px 8px;border-bottom:1px solid #1d2438;vertical-align:top}
+.vtab td:first-child{color:#7aa2ff;white-space:nowrap}.vtab td:nth-child(2){color:#8d96ad;white-space:nowrap}.vtab td:last-child{color:#e8ebf5;word-break:break-word}
+.vchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.vchips button{min-height:28px;padding:2px 8px;font:12px 'JetBrains Mono',monospace;border-radius:999px;color:var(--ac)}
+.vl{display:block;font-size:11.5px;color:var(--mut);margin-top:6px}.vl+input{margin-top:2px!important}
+.vhint{border-top:1px dashed var(--ln);margin-top:16px;padding-top:10px;font-size:12px;color:var(--mut)}
+.cond{border:1px solid var(--ln);border-left:3px solid var(--vf);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.cond .top,.ext .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}.cond .top span{font:600 12px 'Space Grotesk';color:var(--vf);flex:1}.ext .top span{font:600 12px 'Space Grotesk';color:var(--rf);flex:1}
+.cond input,.cond select,.ext input,.ext select{width:100%;padding:6px 8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font-size:13.5px;margin-top:6px;min-height:34px}
+.cond input.x,.ext input.x{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+.cond details{margin-top:6px;font-size:12.5px}.cond summary{cursor:pointer;color:var(--mut)}
+.cond .chk{margin:6px 0 0}
+.ext{border:1px solid var(--ln);border-left:3px solid var(--rf);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.prev{overflow:auto;border:1px solid var(--ln);border-radius:8px;margin-top:8px;max-height:260px}
+.prev table{border-collapse:collapse;font-size:12px;width:max-content;min-width:100%}
+.prev th,.prev td{border-bottom:1px solid var(--ln);padding:4px 8px;text-align:left;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.prev th{background:var(--cv);position:sticky;top:0}.prev tr.bad td{background:#d92d4a1a}
+.row2{display:grid;grid-template-columns:1fr 90px;gap:8px}
+.pw{display:flex;gap:6px}.pw button{flex:none;padding:0 10px}
+.seg{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;background:var(--cv)}.seg button.on{background:var(--ac);color:#fff}
+.step{border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--cv)}
+.step .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.step .top span{font:600 12px 'Space Grotesk';color:var(--sc);flex:none}
+.step select,.step input{width:100%;padding:6px 8px;border:1px solid var(--ln);border-radius:7px;background:var(--pn);font-size:13.5px;margin-top:5px}
+.step input.x{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+.mini{min-height:30px;padding:2px 8px;font-size:12px}
+.del{color:var(--err)}
+.log{grid-column:2;grid-row:2;background:#0a0d18;color:#cfd6ea;font:12.5px/1.6 'JetBrains Mono',monospace;padding:10px 14px;overflow:auto;border-top:1px solid var(--ln)}
+.log .ok{color:#3ddc97}.log .info{color:#cfd6ea}.log .warn{color:#f5b400}.log .error{color:#ff6b81}
+.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:9;padding:16px}
+.modal.on{display:grid}.modal>div{background:var(--pn);border-radius:12px;padding:16px;width:min(680px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px}
+.modal textarea{flex:1;min-height:320px;font:12.5px 'JetBrains Mono',monospace;padding:10px;border:1px solid var(--ln);border-radius:8px;background:var(--cv)}
+@media(max-width:900px){.logw{grid-column:1;grid-row:auto;min-height:200px}.app{grid-template-columns:1fr;grid-template-rows:auto 55vh auto 200px;overflow:auto}body{overflow:auto;height:auto}.pal{grid-column:1;grid-row:auto;display:flex;gap:8px;overflow-x:auto}.pal h2,.hint{display:none}.tpl{flex:none;margin:0}.cv{grid-column:1;grid-row:auto}.side{grid-column:1;grid-row:auto}.log{grid-column:1;grid-row:auto}}
+</style>
+<header>
+  <h1>QA Flow</h1>
+  <div class="wf">
+    <select id="wfSel" aria-label="Pilih workflow"></select>
+    <input id="wfName" aria-label="Nama workflow" placeholder="Nama workflow">
+    <span id="saveSt"></span>
+  </div>
+  <button id="bNew">+ Baru</button>
+  <button id="bDel">Hapus</button>
+  <button id="bExp">Export</button>
+  <button id="bImp">Import</button>
+  <button id="bRun" class="run">▶ Jalankan</button>
+</header>
+<div class="app">
+  <aside class="pal">
+    <h2>Kartu</h2>
+    <div class="tpl" draggable="true" data-t="start"><i style="background:var(--st)">▶</i><div>Start<small>Titik awal</small></div></div>
+    <div class="tpl" draggable="true" data-t="upload"><i style="background:var(--up)">↑</i><div>Upload File<small>Kirim file ke server</small></div></div>
+    <div class="tpl" draggable="true" data-t="download"><i style="background:var(--dl)">↓</i><div>Download File<small>Ambil file dari server</small></div></div>
+    <div class="tpl" draggable="true" data-t="generate"><i style="background:var(--gn)">▦</i><div>Generate File<small>Buat CSV / XLSX / PDF</small></div></div>
+    <div class="tpl" draggable="true" data-t="database"><i style="background:var(--db)">⛁</i><div>Database<small>Query &amp; cek data</small></div></div>
+    <div class="tpl" draggable="true" data-t="readfile"><i style="background:var(--rf)">⎘</i><div>Baca File<small>Ambil nilai dari file</small></div></div>
+    <div class="tpl" draggable="true" data-t="verify"><i style="background:var(--vf)">✓</i><div>Verify<small>Cek kondisi data</small></div></div>
+    <div class="tpl" draggable="true" data-t="scenario"><i style="background:var(--sc)">⌖</i><div>Skenario<small>URL + langkah XPath</small></div></div>
+    <p class="hint">Seret kartu ke kanvas (atau klik dua kali). Tarik dari titik kanan ke titik kiri kartu lain untuk menyambung. Klik garis untuk menghapus sambungan. Seret latar untuk menggeser kanvas, Delete untuk hapus kartu. Perubahan tersimpan otomatis.</p>
+  </aside>
+  <main class="cv" id="cv">
+    <div id="world"><svg id="wires"></svg><div id="nodes"></div></div>
+    <div class="empty" id="empty">Seret kartu dari kiri ke sini</div>
+  </main>
+  <aside class="side" id="side"></aside>
+  <div class="logw"><div class="ltabs" role="tablist"><button data-lt="log" class="on">Log</button><button data-lt="vars">Variabel <span id="vcount"></span></button></div>
+  <div class="log" id="log"></div><div class="log" id="vars" hidden></div></div>
+</div>
+<div class="modal" id="modal"><div>
+  <strong id="mT">Export</strong>
+  <textarea id="mTx" spellcheck="false"></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button id="mCopy">Salin</button><button id="mOk" class="pri">Muat ke workflow ini</button><button id="mX">Tutup</button></div>
+</div></div>
+<script>
+{
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const META={start:{n:'Start',c:'var(--st)',i:'▶'},upload:{n:'Upload File',c:'var(--up)',i:'↑'},download:{n:'Download File',c:'var(--dl)',i:'↓'},generate:{n:'Generate File',c:'var(--gn)',i:'▦'},database:{n:'Database',c:'var(--db)',i:'⛁'},readfile:{n:'Baca File',c:'var(--rf)',i:'⎘'},verify:{n:'Verify',c:'var(--vf)',i:'✓'},scenario:{n:'Skenario',c:'var(--sc)',i:'⌖'}};
+const ACTS={open:'Buka URL',click:'Klik',type:'Isi teks',assertVisible:'Pastikan terlihat',assertText:'Pastikan teks',wait:'Tunggu (ms)',get:'Ambil nilai',style:'Ambil gaya tulisan',table:'Ambil tabel',download:'Klik & download'};
+const GETP={text:'Teks',value:'Nilai input',attr:'Atribut',count:'Jumlah elemen',visible:'Terlihat? (ya/tidak)',enabled:'Aktif? (ya/tidak)',checked:'Tercentang? (ya/tidak)',expr:'Hasil ekspresi XPath'};
+const VARN=/^[A-Za-z_][A-Za-z0-9_]*$/,hasVar=v=>/\{\{/.test(String(v??''));
+const NEEDX=['click','type','assertVisible','assertText','get','style','table','download'],NEEDVAR=['get','style','table'],NEEDV={open:'URL',type:'Teks',assertText:'Teks yang diharapkan',wait:'Durasi ms'};
+const PORTS={sftp:22,ftp:21,ftps:21,http:''};
+let S={id:null,name:'',nodes:[],edges:[],pan:{x:40,y:30}},sel=null,uid=1,running=false,status={};
+
+/* ---------- API ---------- */
+async function api(url,opt={}){const r=await fetch(url,{headers:opt.body&&!(opt.body instanceof FormData)?{'Content-Type':'application/json'}:{},...opt});
+ if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r.status===204?null:r.json()}
+const toServer=()=>({name:S.name,nodes:S.nodes.map(n=>({id:n.id,type:n.type,position:{x:n.x,y:n.y},data:n.data})),edges:S.edges.map(({from,to})=>({from,to}))});
+function fromServer(wf){S.id=wf.id;S.name=wf.name;S.nodes=wf.nodes.map(n=>({id:n.id,type:n.type,x:n.position?.x||0,y:n.position?.y||0,data:{...defaults(n.type),...n.data}}));S.edges=wf.edges||[];
+ uid=1+Math.max(0,...S.nodes.map(n=>+String(n.id).replace(/\D/g,'')||0));sel=null;status={};$('#wfName').value=S.name;try{localStorage.setItem('qaflow.last',S.id)}catch(e){}}
+let saveT=null;
+function save(){clearTimeout(saveT);$('#saveSt').textContent='Menyimpan…';saveT=setTimeout(saveNow,700)}
+async function saveNow(){clearTimeout(saveT);if(!S.id)return;try{await api('/api/workflows/'+S.id,{method:'PUT',body:JSON.stringify(toServer())});$('#saveSt').textContent='Tersimpan';refreshList()}catch(e){$('#saveSt').textContent='Gagal simpan';log('error','Gagal menyimpan: '+e.message)}}
+async function refreshList(){const list=await api('/api/workflows');$('#wfSel').innerHTML=list.map(w=>`<option value="${esc(w.id)}" ${w.id===S.id?'selected':''}>${esc(w.name)}</option>`).join('');return list}
+async function openWf(id){fromServer(await api('/api/workflows/'+id));loadVars();render(false);$('#saveSt').textContent=''}
+async function createWf(sample){const nodes=[],edges=[];
+ if(sample){nodes.push({id:'n1',type:'start',position:{x:30,y:120},data:{name:'Start'}},
+  {id:'n2',type:'scenario',position:{x:320,y:100},data:{name:'Cek example.com',url:'https://example.com',steps:[{action:'assertVisible',xpath:'//h1',value:''},{action:'assertText',xpath:'//h1',value:'Example Domain'}]}},
+  {id:'n3',type:'upload',position:{x:320,y:300},data:{...defaults('upload'),name:'Upload build (isi dulu)'}});edges.push({from:'n1',to:'n2'})}
+ else nodes.push({id:'n1',type:'start',position:{x:40,y:120},data:{name:'Start'}});
+ const wf=await api('/api/workflows',{method:'POST',body:JSON.stringify({name:sample?'Contoh workflow':'Workflow baru',nodes,edges})});await refreshList();await openWf(wf.id)}
+
+/* ---------- model ---------- */
+const defaults=t=>t==='upload'?{name:'Upload File',source:'local',fileId:'',fileName:'',fileUrl:'',protocol:'sftp',host:'',port:22,username:'',password:'',remotePath:'/var/www/uploads/'}
+ :t==='readfile'?{name:'Baca File',source:'previous',path:'',header:true,sheet:'',extracts:[{var:'jumlah_baris',mode:'rows'}]}
+ :t==='verify'?{name:'Verify',combine:'all',onFail:'stop',conditions:[{left:'',op:'eq',right:'',trim:true}]}
+ :t==='database'?{name:'Database',dbType:'mysql',host:'localhost',port:3306,database:'',username:'',password:'',ssl:false,file:'',readOnly:true,
+   queries:[{sql:'SELECT COUNT(*) AS total FROM users',check:'none',column:'',expect:''}],saveAs:'none',fileName:'hasil-query',dest:'run',localPath:''}
+ :t==='generate'?{name:'Generate File',format:'csv',fileName:'data-uji',mode:'columns',rows:100,seed:'',badPct:0,csvDelimiter:',',header:true,bom:false,sheetName:'Data',pdfTitle:'',manual:'',dest:'run',localPath:'',
+   columns:[{name:'id',kind:'seq',start:1,step:1},{name:'nama',kind:'fake',fake:'name'},{name:'email',kind:'fake',fake:'email'},{name:'kota',kind:'list',value:'Jakarta, Bandung, Surabaya'}]}
+ :t==='download'?{name:'Download File',protocol:'sftp',host:'',port:22,username:'',password:'',remoteFile:'',dest:'run',localPath:''}
+ :t==='scenario'?{name:'Skenario',url:'',steps:[{action:'click',xpath:'',value:''}]}:{name:'Start'};
+function add(t,x,y){const n={id:'n'+(uid++),type:t,x,y,data:defaults(t)};S.nodes.push(n);return n}
+const N=id=>S.nodes.find(n=>n.id===id);
+function problems(n){const d=n.data,p=[];
+ if(n.type==='upload'){if(d.source==='local'&&!d.fileId)p.push('file belum diunggah');if(d.source==='url'&&!d.fileUrl)p.push('URL file kosong');if(!d.host)p.push('host kosong');if(!d.username)p.push('username kosong');if(!d.password)p.push('password kosong')}
+ if(n.type==='database'){if(d.dbType==='sqlite'){if(!d.file)p.push('path file SQLite kosong')}else{if(!d.host)p.push('host kosong');if(!d.username)p.push('username kosong')}
+  const qs=(d.queries||[]).filter(q=>String(q.sql||'').trim());if(!qs.length)p.push('belum ada query');
+  (d.queries||[]).forEach((q,i)=>{if(!String(q.sql||'').trim())return;if(d.readOnly&&!hasVar(q.sql)&&!readOnlySql(q.sql))p.push(`query ${i+1} bukan SELECT (mode hanya baca)`);if(CNEED.includes(q.check)&&String(q.expect??'')==='')p.push(`nilai cek query ${i+1} kosong`);if(q.saveVar&&!VARN.test(q.saveVar))p.push(`nama variabel query ${i+1} tidak valid`);if(CNUM.includes(q.check)&&String(q.expect??'')!==''&&!hasVar(q.expect)&&isNaN(+q.expect))p.push(`nilai cek query ${i+1} harus angka`)});
+  if(d.saveAs!=='none'&&d.dest==='folder'&&!d.localPath)p.push('folder tujuan kosong')}
+ if(n.type==='generate'){if(d.mode==='manual'){if(!String(d.manual||'').trim())p.push('data manual kosong')}else{const c=d.columns||[];if(!c.length)p.push('belum ada kolom');if(!(+d.rows>=1&&+d.rows<=100000))p.push('jumlah baris harus 1–100000');
+  c.forEach((x,i)=>{if(!String(x.name||'').trim())p.push(`nama kolom ${i+1} kosong`);if(x.kind==='list'&&!String(x.value||'').split(',').some(s=>s.trim()))p.push(`daftar pilihan kolom ${i+1} kosong`);if(x.kind==='pattern'&&!x.value)p.push(`pola kolom ${i+1} kosong`);if(x.kind==='number'&&+x.min>+x.max)p.push(`kolom ${i+1}: min > max`)});
+  const nm=c.map(x=>String(x.name||'').trim()).filter(Boolean);if(new Set(nm).size!==nm.length)p.push('ada nama kolom yang sama')}if(d.dest==='folder'&&!d.localPath)p.push('folder tujuan kosong')}
+ if(n.type==='download'){if(d.protocol==='http'){if(!/^https?:\/\//.test(d.host||''))p.push('URL file harus diawali http(s)://')}else{if(!d.host)p.push('host kosong');if(!d.remoteFile)p.push('path file di server kosong');if(!d.username)p.push('username kosong');if(!d.password)p.push('password kosong')}if(d.dest==='folder'&&!d.localPath)p.push('folder tujuan kosong')}
+ if(n.type==='readfile'){if(d.source==='path'&&!d.path)p.push('path file kosong');const xs=d.extracts||[];if(!xs.length)p.push('belum ada nilai yang diambil');
+  xs.forEach((x,i)=>{const k=`ambil nilai ${i+1}`;if(!VARN.test(x.var||''))p.push(`nama variabel ${k} ${x.var?'tidak valid':'kosong'}`);if(x.mode==='lookup'&&(!x.findColumn||String(x.findValue??'')===''))p.push(`${k}: kolom & nilai dicari wajib`);
+   if(x.mode==='after'&&!x.label)p.push(`${k}: label kosong`);if(x.mode==='regex'&&!x.pattern)p.push(`${k}: pola kosong`);if(x.mode==='contains'&&!x.text)p.push(`${k}: teks kosong`);if(x.mode==='json'&&!x.jsonPath)p.push(`${k}: path JSON kosong`)})}
+ if(n.type==='verify'){const cs=(d.conditions||[]).filter(c=>String(c.left||'').trim());if(!cs.length)p.push('belum ada kondisi');
+  (d.conditions||[]).forEach((c,i)=>{if(String(c.left||'').trim()&&!NORIGHT.includes(c.op)&&String(c.right??'')==='')p.push(`nilai kanan kondisi ${i+1} kosong`)})}
+ if(n.type==='scenario'){if(!d.url)p.push('URL kosong');d.steps.forEach((s,i)=>{if(NEEDVAR.includes(s.action)&&!VARN.test(s.var||''))p.push(`nama variabel langkah ${i+1} ${s.var?'tidak valid':'kosong'}`);if(s.action==='get'&&s.prop==='attr'&&!s.attr)p.push(`atribut langkah ${i+1} kosong`);if(NEEDX.includes(s.action)&&!s.xpath)p.push('XPath langkah '+(i+1)+' kosong');if(NEEDV[s.action]&&!s.value)p.push(NEEDV[s.action]+' langkah '+(i+1)+' kosong')})}
+ return p}
+function sub(n){const d=n.data;if(n.type==='readfile')return(d.source==='path'?(d.path||'?'):'file kartu sebelumnya')+' → '+(d.extracts||[]).map(x=>'{{'+(x.var||'?')+'}}').join(' ');if(n.type==='verify'){const c=(d.conditions||[]).filter(x=>String(x.left||'').trim()).length;return c+' kondisi · '+(d.combine==='any'?'salah satu':'semua')+(d.onFail==='continue'?' · lanjut bila gagal':'')}if(n.type==='database'){const q=(d.queries||[]).filter(x=>String(x.sql||'').trim()).length;return DBT[d.dbType]+' · '+(d.dbType==='sqlite'?(d.file||'?'):(d.database||d.host||'?'))+' · '+q+' query'+(d.readOnly?' · baca':'')}if(n.type==='generate')return d.format.toUpperCase()+' · '+(d.mode==='manual'?'data manual':(d.rows||0)+' baris × '+(d.columns||[]).length+' kolom')+(+d.badPct?' · '+d.badPct+'% negatif':'');if(n.type==='download')return d.protocol.toUpperCase()+' '+(d.protocol==='http'?(d.host||'?'):(d.host||'?')+':'+(d.remoteFile||'?'));if(n.type==='upload')return(d.source==='local'?(d.fileName||'—'):d.source==='previous'?'file kartu sebelumnya':'dari URL')+' → '+d.protocol.toUpperCase()+' '+(d.host||'?');if(n.type==='scenario')return(d.url||'tanpa URL')+' · '+d.steps.length+' langkah';return'Mulai workflow'}
+
+/* ---------- render ---------- */
+function render(doSave=true){
+ $('#world').style.transform=`translate(${S.pan.x}px,${S.pan.y}px)`;
+ $('#nodes').innerHTML=S.nodes.map(n=>{const m=META[n.type],p=problems(n);return`<div class="node${sel===n.id?' sel':''} ${status[n.id]||''}" data-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px">
+ ${n.type!=='start'?'<span class="port in"></span>':''}<span class="port out" data-out="1"></span>
+ <div class="hd"><span class="ic" style="background:${m.c}">${m.i}</span><div><b>${esc(n.data.name)}</b><span class="sub">${esc(sub(n))}</span></div></div>
+ ${p.length?`<div class="warn">⚠ ${esc(p[0])}${p.length>1?' (+'+(p.length-1)+')':''}</div>`:''}</div>`}).join('');
+ $('#empty').style.display=S.nodes.length?'none':'grid';wires();side();if(doSave)save()}
+function cards(){$('#nodes').querySelectorAll('.node').forEach(el=>{const n=N(el.dataset.id),p=problems(n);el.querySelector('b').textContent=n.data.name;el.querySelector('.sub').textContent=sub(n);let w=el.querySelector('.warn');
+ if(p.length){if(!w){w=document.createElement('div');w.className='warn';el.appendChild(w)}w.textContent='⚠ '+p[0]+(p.length>1?' (+'+(p.length-1)+')':'')}else if(w)w.remove()});save()}
+function pt(id,out){const n=N(id),el=document.querySelector(`.node[data-id="${CSS.escape(id)}"]`);return{x:n.x+(out?(el?el.offsetWidth:220):0),y:n.y+30}}
+const curve=(a,b)=>{const dx=Math.max(50,Math.abs(b.x-a.x)/2);return`M${a.x},${a.y} C${a.x+dx},${a.y} ${b.x-dx},${b.y} ${b.x},${b.y}`};
+function wires(tmp){$('#wires').innerHTML=S.edges.filter(e=>N(e.from)&&N(e.to)).map((e,i)=>`<path data-e="${S.edges.indexOf(e)}" class="${status[e.to]==='running'?'live':''}" d="${curve(pt(e.from,1),pt(e.to,0))}"/>`).join('')+(tmp?`<path class="tmp" d="${curve(tmp.a,tmp.b)}"/>`:'')}
+function field(k,l,v,type='text',ph=''){return`<div class="f"><label for="f_${k}">${l}</label><input id="f_${k}" data-k="${k}" type="${type}" value="${esc(v)}" placeholder="${esc(ph)}"></div>`}
+function side(){const n=N(sel),el=$('#side');if(!n){el.innerHTML='<h2>Properti</h2><p style="color:var(--mut)">Pilih sebuah kartu untuk mengatur isinya.</p>';return}
+ const d=n.data;let h=`<h2>${META[n.type].n}</h2>`+field('name','Nama kartu',d.name);
+ if(n.type==='upload'){h+=`<div class="f"><label>Sumber file</label><div class="seg"><button data-src="local" class="${d.source==='local'?'on':''}">Komputer</button><button data-src="url" class="${d.source==='url'?'on':''}">URL</button><button data-src="previous" class="${d.source==='previous'?'on':''}" title="File hasil kartu Download sebelumnya">Kartu sebelumnya</button></div></div>`;
+  h+=d.source==='previous'?`<p style="font-size:12.5px;color:var(--mut);margin:-4px 0 12px">Memakai file terakhir dari kartu Download atau Generate sebelum kartu ini.</p>`:d.source==='local'?`<div class="f"><label for="f_file">File</label><input id="f_file" type="file"><div id="fInfo" style="font-size:12px;color:var(--mut);margin-top:4px">${d.fileId?'Tersimpan di server: '+esc(d.fileName):'Belum ada file'}</div></div>`:field('fileUrl','URL file',d.fileUrl,'url','https://…/file.zip');
+  const http=d.protocol==='http';
+  h+=`<h2 style="margin-top:18px">Tujuan (server)</h2><div class="f"><label for="f_protocol">Protokol</label><select id="f_protocol" data-k="protocol">${['sftp','ftp','ftps','http'].map(p=>`<option ${d.protocol===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  ${http?field('host','URL endpoint upload',d.host,'url','https://server/api/upload'):`<div class="row2">${field('host','URL / Host',d.host,'text','server.contoh.id')}${field('port','Port',d.port,'number')}</div>`}${field('username','Username',d.username,'text','deploy')}
+  <div class="f"><label for="f_password">Password</label><div class="pw"><input id="f_password" data-k="password" type="password" value="${esc(d.password)}" autocomplete="new-password"><button id="pwT" type="button">Lihat</button></div></div>${field('remotePath',http?'Path (dikirim sebagai field "path")':'Folder tujuan',d.remotePath,'text','/var/www/uploads/')}`}
+ if(n.type==='generate')h+=genPanel(d);
+ if(n.type==='database')h+=dbPanel(d);
+ if(n.type==='readfile')h+=rfPanel(d);
+ if(n.type==='verify')h+=vfPanel(d);
+ if(n.type==='download'){const http=d.protocol==='http';
+  h+=`<h2 style="margin-top:18px">Sumber (server)</h2><div class="f"><label for="f_protocol">Protokol</label><select id="f_protocol" data-k="protocol">${['sftp','ftp','ftps','http'].map(p=>`<option ${d.protocol===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  ${http?field('host','URL file',d.host,'url','https://server/files/laporan.pdf'):`<div class="row2">${field('host','URL / Host',d.host,'text','server.contoh.id')}${field('port','Port',d.port,'number')}</div>`+field('remoteFile','Path file di server',d.remoteFile,'text','/var/www/logs/app.log')}
+  ${field('username',http?'Username (opsional)':'Username',d.username,'text','deploy')}
+  <div class="f"><label for="f_password">${http?'Password (opsional)':'Password'}</label><div class="pw"><input id="f_password" data-k="password" type="password" value="${esc(d.password)}" autocomplete="new-password"><button id="pwT" type="button">Lihat</button></div></div>
+  <h2 style="margin-top:18px">Simpan ke</h2><div class="f"><div class="seg"><button data-dest="run" class="${d.dest!=='folder'?'on':''}">Hasil run</button><button data-dest="folder" class="${d.dest==='folder'?'on':''}">Folder lokal</button></div>
+  <div style="font-size:12px;color:var(--mut);margin-top:4px">${d.dest==='folder'?'Folder di komputer yang menjalankan QA Flow.':'Disimpan di data/runs/&lt;runId&gt;/, link muncul di log.'}</div></div>
+  ${d.dest==='folder'?field('localPath','Folder tujuan',d.localPath,'text','/Users/nama/Downloads/qa'):''}`}
+ if(n.type==='scenario'){h+=field('url','URL awal',d.url,'url','https://…');h+='<h2 style="margin-top:18px">Langkah</h2>';
+  h+=d.steps.map((s,i)=>`<div class="step" data-s="${i}"><div class="top"><span>#${i+1}</span><select data-sk="action" aria-label="Aksi">${Object.entries(ACTS).map(([k,v])=>`<option value="${k}" ${s.action===k?'selected':''}>${v}</option>`).join('')}</select>
+   <button class="mini" data-mv="-1" title="Naik">↑</button><button class="mini" data-mv="1" title="Turun">↓</button><button class="mini del" data-rm="1" title="Hapus">✕</button></div>
+   ${NEEDX.includes(s.action)?`<input class="x" data-sk="xpath" value="${esc(s.xpath)}" placeholder="//button[@id='submit']" aria-label="XPath">`:''}
+   ${NEEDV[s.action]?`<input data-sk="value" value="${esc(s.value)}" placeholder="${NEEDV[s.action]}" aria-label="${NEEDV[s.action]}">`:''}
+   ${s.action==='get'?`<select data-sk="prop" aria-label="Yang diambil">${opt(GETP,s.prop||'text')}</select>${s.prop==='attr'?`<input data-sk="attr" value="${esc(s.attr)}" placeholder="Nama atribut, misal href" aria-label="Atribut">`:''}${s.prop==='expr'?'<small style="display:block;font-size:11.5px;color:var(--mut);margin-top:4px">Isi XPath dengan ekspresi, misal count(//table//tbody/tr) atau normalize-space(//h1)</small>':''}`:''}
+   ${NEEDVAR.includes(s.action)||s.action==='download'?`<small class="vl">${s.action==='download'?'Simpan nama file ke variabel (opsional)':'Simpan ke variabel'}</small><input data-sk="var" value="${esc(s.var)}" placeholder="${s.action==='download'?'Simpan nama file ke variabel (opsional)':'Nama variabel, misal harga_ui'}" aria-label="Nama variabel">`:''}</div>`).join('');
+  h+=`<div style="display:flex;gap:6px;flex-wrap:wrap"><button id="addX">+ XPath</button><button id="addU">+ URL</button><button id="addG">+ Ambil nilai</button></div>`}
+ const p=problems(n);if(p.length)h+=`<div style="margin-top:14px;font-size:12.5px;color:var(--err)">${p.map(esc).join('<br>')}</div>`;
+ if(n.type!=='start'){const names=Object.keys(runVars);h+=`<div class="vhint">${names.length?`Variabel dari run terakhir (klik untuk menyisipkan ke kolom yang sedang aktif):<div class="vchips">${names.map(v=>`<button data-ins="${esc(v)}" title="${esc(runVars[v].preview)}">{{${esc(v)}}}</button>`).join('')}</div>`:'Tulis <code>{{nama_variabel}}</code> di kolom mana pun untuk memakai nilai yang diambil kartu sebelumnya. Daftar variabel muncul di sini setelah workflow dijalankan.'}</div>`}
+ h+=`<button class="del" id="delN" style="margin-top:18px;width:100%">Hapus kartu</button>`;el.innerHTML=h}
+
+const KINDS={fixed:'Teks tetap',seq:'Urutan',pattern:'Pola',fake:'Data acak realistis',number:'Angka acak',date:'Tanggal acak',list:'Pilih dari daftar'};
+const FAKES={name:'Nama lengkap',firstName:'Nama depan',email:'Email',phone:'No. telepon',address:'Alamat',city:'Kota',company:'Perusahaan',username:'Username',uuid:'UUID',word:'Kata',sentence:'Kalimat'};
+const DFMT=['YYYY-MM-DD','DD/MM/YYYY','DD-MM-YYYY','MM/DD/YYYY'];
+const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('');
+const gf=(k,l,v,type='text',ph='')=>`<div class="f"><label for="g_${k}">${l}</label><input id="g_${k}" data-gk="${k}" type="${type}" value="${esc(v)}" placeholder="${esc(ph)}"></div>`;
+const ci=(k,v,ph,type='text')=>`<input data-ck="${k}" type="${type}" value="${esc(v??'')}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
+function colParams(c){switch(c.kind){
+ case 'fixed':return ci('value',c.value,'Nilai, misal: Aktif');
+ case 'seq':return`<div class="row2" style="grid-template-columns:1fr 1fr">${ci('start',c.start??1,'Mulai dari','number')}${ci('step',c.step??1,'Langkah','number')}</div><small>Mulai dari · Langkah</small>`;
+ case 'pattern':return ci('value',c.value,'INV-{urut}-{tahun}')+'<small>Token: {urut} {tahun} {bulan} {hari} {acak:4} atau {nama kolom sebelumnya}</small>';
+ case 'fake':return`<select data-ck="fake" aria-label="Jenis data">${opt(FAKES,c.fake||'name')}</select>`;
+ case 'number':return`<div class="row3">${ci('min',c.min??0,'Min','number')}${ci('max',c.max??100,'Max','number')}${ci('dec',c.dec??0,'Desimal','number')}</div><small>Min · Max · Jumlah desimal</small>`;
+ case 'date':return`<div class="row2" style="grid-template-columns:1fr 1fr">${ci('from',c.from,'Dari','date')}${ci('to',c.to,'Sampai','date')}</div><small>Dari · Sampai (kosong = tahun ini)</small><select data-ck="format" aria-label="Format tanggal">${DFMT.map(f=>`<option ${c.format===f?'selected':''}>${f}</option>`).join('')}</select>`;
+ case 'list':return ci('value',c.value,'Pisahkan dengan koma: A, B, C');}return''}
+function genPanel(d){const seg=(attr,items,cur)=>`<div class="seg">${items.map(([v,l])=>`<button data-${attr}="${v}" class="${cur===v?'on':''}">${l}</button>`).join('')}</div>`;
+ let h=`<div class="f"><label>Format</label>${seg('fmt',[['csv','CSV'],['xlsx','XLSX'],['pdf','PDF']],d.format)}</div>`+gf('fileName','Nama file (tanpa ekstensi)',d.fileName,'text','data-uji');
+ if(d.format==='csv')h+=`<div class="f"><label for="g_csvDelimiter">Pemisah</label><select id="g_csvDelimiter" data-gk="csvDelimiter">${opt({',':'Koma ( , )',';':'Titik koma ( ; ) — Excel Indonesia','tab':'Tab'},d.csvDelimiter)}</select></div><label class="chk"><input type="checkbox" data-gk="bom" ${d.bom?'checked':''}> Tambahkan BOM UTF-8 (agar Excel membaca huruf khusus)</label>`;
+ if(d.format==='xlsx')h+=gf('sheetName','Nama sheet',d.sheetName,'text','Data');
+ if(d.format==='pdf')h+=gf('pdfTitle','Judul PDF (opsional)',d.pdfTitle,'text','Laporan data uji');
+ h+=`<label class="chk"><input type="checkbox" data-gk="header" ${d.header!==false?'checked':''}> Baris pertama berisi nama kolom</label>`;
+ h+=`<h2 style="margin-top:18px">Isi data</h2><div class="f">${seg('gmode',[['columns','Atur kolom'],['manual','Isi manual']],d.mode)}</div>`;
+ if(d.mode==='manual')h+=`<div class="f"><label for="g_manual">Tempel dari Excel atau tulis CSV. Baris pertama = nama kolom.</label><textarea id="g_manual" data-gk="manual" spellcheck="false" placeholder="email;password;role&#10;admin@contoh.id;Rahasia123;admin">${esc(d.manual)}</textarea></div>`;
+ else{h+=`<div class="row3">${gf('rows','Jumlah baris',d.rows,'number')}${gf('seed','Seed',d.seed,'text','acak')}${gf('badPct','Negatif %',d.badPct,'number')}</div>
+  <p style="font-size:12px;color:var(--mut);margin:-4px 0 12px">Seed yang sama = data yang sama setiap run. Negatif % = persentase baris yang salah satu nilainya dirusak (kosong, teks sangat panjang, karakter aneh) untuk menguji validasi.</p>`;
+  h+=(d.columns||[]).map((c,i)=>`<div class="col" data-c="${i}"><div class="top"><input data-ck="name" value="${esc(c.name)}" aria-label="Nama kolom" placeholder="nama kolom">
+   <button class="mini" data-cmv="-1" title="Naik">↑</button><button class="mini" data-cmv="1" title="Turun">↓</button><button class="mini del" data-crm="1" title="Hapus">✕</button></div>
+   <select data-ck="kind" aria-label="Jenis isi" style="margin-top:6px">${opt(KINDS,c.kind)}</select>${colParams(c)}</div>`).join('');
+  h+=`<button id="addC">+ Kolom</button>`}
+ h+=`<div style="margin-top:12px"><button id="prevB">Pratinjau data</button><div id="prevOut"></div></div>`;
+ h+=`<h2 style="margin-top:18px">Simpan ke</h2><div class="f">${seg('dest',[['run','Hasil run'],['folder','Folder lokal']],d.dest==='folder'?'folder':'run')}</div>${d.dest==='folder'?field('localPath','Folder tujuan',d.localPath,'text','/Users/nama/Documents/qa'):''}`;
+ return h}
+async function preview(n){const out=$('#prevOut');out.textContent='Memuat…';
+ try{const r=await api('/api/generate/preview',{method:'POST',body:JSON.stringify(n.data)});const bad=new Set(r.badRows);
+  out.innerHTML=`<div class="prev"><table><thead><tr>${r.headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${r.rows.map((row,i)=>`<tr class="${bad.has(i+1)?'bad':''}">${row.map(v=>`<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <small style="color:var(--mut);font-size:11.5px">${n.data.mode==='manual'?'':`Seed ${r.seed}${n.data.seed===''?' (acak, isi kolom Seed dengan angka ini agar run memakai data yang sama)':''}. `}Baris merah = data negatif.</small>`}
+ catch(e){out.innerHTML=`<small style="color:var(--err)">${esc(e.message)}</small>`}}
+
+const DBT={mysql:'MySQL / MariaDB',postgres:'PostgreSQL',mssql:'SQL Server',sqlite:'SQLite'},DBP={mysql:3306,postgres:5432,mssql:1433,sqlite:''};
+const CHK={none:'Tanpa cek',rowsEq:'Jumlah baris =',rowsGte:'Jumlah baris ≥',rowsLte:'Jumlah baris ≤',empty:'Hasil kosong',notEmpty:'Hasil tidak kosong',valueEq:'Nilai = (baris 1)',valueContains:'Nilai mengandung (baris 1)',affectedEq:'Baris terpengaruh ='};
+const SAVEM={value:'Nilai baris 1',count:'Jumlah baris',column:'Satu kolom (daftar)',table:'Seluruh tabel',affected:'Baris terpengaruh'};
+const CNEED=['rowsEq','rowsGte','rowsLte','valueEq','valueContains','affectedEq'],CNUM=['rowsEq','rowsGte','rowsLte','affectedEq'];
+function readOnlySql(sql){const s=String(sql||'').replace(/\/\*[\s\S]*?\*\//g,' ').replace(/--[^\n]*/g,' ').trim().replace(/;\s*$/,'');const st=/^(select|with|show|explain|describe|desc|pragma|values)\b/i;
+ if(!st.test(s)||s.includes(';'))return false;return!/\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|exec|execute|into)\b/i.test(s.replace(/'(?:[^']|'')*'/g,"''").replace(/"(?:[^"]|"")*"/g,'""').replace(st,''))}
+function dbPanel(d){const sqlite=d.dbType==='sqlite';
+ let h=`<h2 style="margin-top:18px">Koneksi</h2><div class="f"><label for="f_dbType">Jenis database</label><select id="f_dbType" data-k="dbType">${opt(DBT,d.dbType)}</select></div>`;
+ if(sqlite)h+=field('file','Path file database',d.file,'text','/Users/nama/data/app.db');
+ else h+=`<div class="row2">${field('host','Host',d.host,'text','localhost')}${field('port','Port',d.port,'number')}</div>${field('database','Nama database',d.database,'text','app_test')}${field('username','Username',d.username,'text','qa')}
+  <div class="f"><label for="f_password">Password</label><div class="pw"><input id="f_password" data-k="password" type="password" value="${esc(d.password)}" autocomplete="new-password"><button id="pwT" type="button">Lihat</button></div></div>
+  <label class="chk"><input type="checkbox" data-gk="ssl" ${d.ssl?'checked':''}> Pakai SSL/TLS</label>`;
+ h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><button id="dbTest">Tes koneksi</button></div><div id="dbRes" class="dbres"></div>`;
+ h+=`<label class="chk"><input type="checkbox" data-gk="readOnly" ${d.readOnly?'checked':''}> <span><b>Hanya baca</b>: tolak INSERT/UPDATE/DELETE, dan kunci sesi database ke mode read-only</span></label>${d.readOnly?'':`<p class="dbres" style="color:var(--err)">Hanya baca dimatikan: query bisa mengubah atau menghapus data. Pakai database uji, jangan database production.</p>`}`;
+ h+=`<h2 style="margin-top:18px">Query (dijalankan berurutan)</h2>`;
+ h+=(d.queries||[]).map((q,i)=>{const bad=d.readOnly&&String(q.sql||'').trim()&&!readOnlySql(q.sql);return`<div class="qry" data-q="${i}"><div class="top"><span>Query ${i+1}</span>
+  <button class="mini" data-qmv="-1" title="Naik">↑</button><button class="mini" data-qmv="1" title="Turun">↓</button><button class="mini del" data-qrm="1" title="Hapus">✕</button></div>
+  <textarea data-qk="sql" spellcheck="false" aria-label="SQL query ${i+1}" placeholder="SELECT * FROM users WHERE email = 'qa@contoh.id'" style="${bad?'border-color:var(--err)':''}">${esc(q.sql)}</textarea>
+  <select data-qk="check" aria-label="Cek hasil">${opt(CHK,q.check||'none')}</select>
+  ${['valueEq','valueContains'].includes(q.check)?`<input data-qk="column" value="${esc(q.column)}" placeholder="Nama kolom (kosong = kolom pertama)" aria-label="Kolom">`:''}
+  ${CNEED.includes(q.check)?`<input data-qk="expect" value="${esc(q.expect)}" placeholder="${CNUM.includes(q.check)?'Angka':'Nilai yang diharapkan'}" aria-label="Nilai yang diharapkan">`:''}
+  <small class="vl">Simpan hasil ke variabel (opsional)</small><div class="row2" style="grid-template-columns:1fr 1fr;margin-top:0"><input data-qk="saveVar" value="${esc(q.saveVar)}" placeholder="Simpan ke variabel (opsional)" aria-label="Simpan ke variabel"><select data-qk="saveMode" aria-label="Yang disimpan">${opt(SAVEM,q.saveMode||'value')}</select></div>
+  ${q.saveVar&&['value','column'].includes(q.saveMode||'value')?`<input data-qk="saveColumn" value="${esc(q.saveColumn)}" placeholder="Kolom (kosong = kolom pertama)" aria-label="Kolom yang disimpan">`:''}</div>`}).join('');
+ h+=`<button id="addQ">+ Query</button>`;
+ const seg=(attr,items,cur)=>`<div class="seg">${items.map(([v,l])=>`<button data-${attr}="${v}" class="${cur===v?'on':''}">${l}</button>`).join('')}</div>`;
+ h+=`<h2 style="margin-top:18px">Simpan hasil SELECT terakhir</h2><div class="f">${seg('save',[['none','Tidak'],['csv','CSV'],['xlsx','XLSX']],d.saveAs||'none')}</div>`;
+ if(d.saveAs&&d.saveAs!=='none')h+=gf('fileName','Nama file (tanpa ekstensi)',d.fileName,'text','hasil-query')+`<div class="f">${seg('dest',[['run','Hasil run'],['folder','Folder lokal']],d.dest==='folder'?'folder':'run')}</div>${d.dest==='folder'?field('localPath','Folder tujuan',d.localPath,'text','/Users/nama/Documents/qa'):''}
+  <p style="font-size:12px;color:var(--mut);margin:-4px 0 12px">File ini bisa dikirim kartu Upload File berikutnya (sumber: Kartu sebelumnya).</p>`;
+ return h}
+async function dbTest(n){const out=$('#dbRes');out.style.color='var(--mut)';out.textContent='Menghubungkan…';
+ try{const r=await api('/api/db/test',{method:'POST',body:JSON.stringify({workflowId:S.id,nodeId:n.id,data:n.data})});out.style.color='var(--up)';out.textContent=`✓ Terhubung (${r.ms} ms) · ${r.version}`}
+ catch(e){out.style.color='var(--err)';out.textContent='✕ '+e.message}}
+
+const RMODES={rows:'Jumlah baris',cell:'Nilai sel',lookup:'Cari baris lalu ambil kolom',agg:'Hitung kolom (SUM/MIN/MAX/…)',column:'Satu kolom (daftar)',table:'Seluruh tabel',after:'Teks setelah label',regex:'Pola (regex)',contains:'Mengandung teks (ya/tidak)',json:'Path JSON',text:'Seluruh isi teks',name:'Nama file',size:'Ukuran file (byte)'};
+const AGGF={sum:'SUM',avg:'Rata-rata',min:'MIN',max:'MAX',count:'Jumlah terisi',unique:'Jumlah unik'};
+const OPSL={eq:'sama dengan',ne:'tidak sama dengan',contains:'mengandung',notContains:'tidak mengandung',startsWith:'diawali',endsWith:'diakhiri',regex:'cocok pola (regex)',gt:'>',gte:'≥',lt:'<',lte:'≤',between:'di antara (min..max)',empty:'kosong',notEmpty:'tidak kosong',inList:'ada di daftar',notInList:'tidak ada di daftar',isEmail:'format email',isNumber:'berupa angka',isDate:'format tanggal',isUuid:'format UUID',lenEq:'panjang =',colorEq:'warna =',isBold:'tebal',isItalic:'miring',isStrike:'dicoret',isUnderline:'bergaris bawah',countEq:'jumlah item =',allUnique:'semua unik',sortedAsc:'terurut naik',sortedDesc:'terurut turun'};
+const OPGROUP=[['Teks',['eq','ne','contains','notContains','startsWith','endsWith','regex']],['Angka',['gt','gte','lt','lte','between']],['Keberadaan',['empty','notEmpty','inList','notInList']],['Format',['isEmail','isNumber','isDate','isUuid','lenEq']],['Gaya tulisan',['colorEq','isBold','isItalic','isStrike','isUnderline']],['Daftar / tabel',['countEq','allUnique','sortedAsc','sortedDesc']]];
+const NORIGHT=['empty','notEmpty','isEmail','isNumber','isDate','isUuid','isBold','isItalic','isStrike','isUnderline','allUnique','sortedAsc','sortedDesc'];
+const RPH={between:'10..20',inList:'Jakarta, Bandung atau {{daftar}}',notInList:'nilai1, nilai2',colorEq:'merah / #d92d4a',regex:'^INV-\\d+$',lenEq:'Angka',countEq:'Angka'};
+function rfPanel(d){const seg=(attr,items,cur)=>`<div class="seg">${items.map(([v,l])=>`<button data-${attr}="${v}" class="${cur===v?'on':''}">${l}</button>`).join('')}</div>`;
+ let h=`<h2 style="margin-top:18px">File</h2><div class="f">${seg('rsrc',[['previous','Kartu sebelumnya'],['path','Path file']],d.source==='path'?'path':'previous')}</div>`;
+ h+=d.source==='path'?field('path','Path file',d.path,'text','/Users/nama/Downloads/laporan.xlsx'):`<p style="font-size:12.5px;color:var(--mut);margin:-4px 0 12px">File terakhir dari Download, Generate, Database (simpan hasil), atau Skenario "Klik & tunggu download".</p>`;
+ h+=`<label class="chk"><input type="checkbox" data-gk="header" ${d.header!==false?'checked':''}> CSV/XLSX: baris pertama berisi nama kolom</label>`+gf('sheet','Sheet XLSX (kosong = sheet pertama)',d.sheet,'text','Sheet1');
+ h+=`<h2 style="margin-top:18px">Ambil nilai ke variabel</h2>`;
+ h+=(d.extracts||[]).map((x,i)=>{const m=x.mode||'rows',xi=(k,ph,cls='')=>`<input class="${cls}" data-xk="${k}" value="${esc(x[k])}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
+  let f='';if(m==='cell')f=`<div class="row2" style="grid-template-columns:1fr 1fr">${xi('row','Baris (1, 2, … / terakhir)')}${xi('column','Kolom (nama / huruf / nomor)')}</div>`;
+  if(m==='lookup')f=`<div class="row2" style="grid-template-columns:1fr 1fr">${xi('findColumn','Cari di kolom')}${xi('findValue','Nilai dicari, boleh {{var}}')}</div>${xi('column','Ambil kolom')}`;
+  if(m==='agg')f=`<div class="row2" style="grid-template-columns:1fr 1fr"><select data-xk="fn" aria-label="Fungsi">${opt(AGGF,x.fn||'sum')}</select>${xi('column','Kolom')}</div>`;
+  if(m==='column')f=xi('column','Kolom (nama / huruf / nomor)');
+  if(m==='after')f=xi('label','Label, misal Total:');
+  if(m==='regex')f=xi('pattern','No\\. Invoice: (INV-\\d+)','x')+'<small style="display:block;font-size:11.5px;color:var(--mut);margin-top:4px">Grup pertama ( … ) yang diambil; tanpa grup = seluruh kecocokan.</small>';
+  if(m==='contains')f=xi('text','Teks yang dicari, misal LUNAS');
+  if(m==='json')f=xi('jsonPath','data.summary.total','x');
+  return`<div class="ext" data-x="${i}"><div class="top"><span>Nilai ${i+1}</span><button class="mini" data-xmv="-1" title="Naik">↑</button><button class="mini" data-xmv="1" title="Turun">↓</button><button class="mini del" data-xrm="1" title="Hapus">✕</button></div>
+   <small class="vl" style="margin-top:0">Simpan ke variabel</small><input data-xk="var" value="${esc(x.var)}" placeholder="Nama variabel, misal total_file" aria-label="Nama variabel"><select data-xk="mode" aria-label="Cara ambil">${opt(RMODES,m)}</select>${f}</div>`}).join('');
+ return h+`<button id="addXt">+ Ambil nilai</button>`}
+function vfPanel(d){const seg=(attr,items,cur)=>`<div class="seg">${items.map(([v,l])=>`<button data-${attr}="${v}" class="${cur===v?'on':''}">${l}</button>`).join('')}</div>`;
+ let h=`<div class="f"><label>Gabungan kondisi</label>${seg('vcomb',[['all','Semua harus lolos'],['any','Salah satu cukup']],d.combine==='any'?'any':'all')}</div>`;
+ h+=`<div class="f"><label>Kalau gagal</label>${seg('vfail',[['stop','Hentikan run'],['continue','Catat lalu lanjut']],d.onFail==='continue'?'continue':'stop')}</div>`;
+ h+=`<h2 style="margin-top:18px">Kondisi</h2>`;
+ h+=(d.conditions||[]).map((c,i)=>{const nr=NORIGHT.includes(c.op);const numOps=['gt','gte','lt','lte','between'].includes(c.op);
+  return`<div class="cond" data-cd="${i}"><div class="top"><span>Kondisi ${i+1}</span><button class="mini" data-cmv2="-1" title="Naik">↑</button><button class="mini" data-cmv2="1" title="Turun">↓</button><button class="mini del" data-crm2="1" title="Hapus">✕</button></div>
+   <input class="x" data-ck2="left" value="${esc(c.left)}" placeholder="{{harga_ui}}" aria-label="Nilai kiri">
+   <select data-ck2="op" aria-label="Operator">${OPGROUP.map(([g,ops])=>`<optgroup label="${g}">${ops.map(o=>`<option value="${o}" ${c.op===o?'selected':''}>${OPSL[o]}</option>`).join('')}</optgroup>`).join('')}</select>
+   ${nr?'':`<input class="x" data-ck2="right" value="${esc(c.right)}" placeholder="${esc(RPH[c.op]||'{{harga_db}} atau nilai tetap')}" aria-label="Nilai kanan">`}
+   ${c.op==='isDate'?`<select data-ck2="dateFormat" aria-label="Format tanggal"><option value="">Format bebas</option>${DFMT.map(f=>`<option ${c.dateFormat===f?'selected':''}>${f}</option>`).join('')}</select>`:''}
+   <details ${c.numberOnly||c.ignoreCase||c.tolerance||c.trim===false||(c.numFormat&&c.numFormat!=='auto')?'open':''}><summary>Opsi pembanding</summary>
+    <label class="chk"><input type="checkbox" data-ck2="ignoreCase" ${c.ignoreCase?'checked':''}> Abaikan huruf besar/kecil</label>
+    <label class="chk"><input type="checkbox" data-ck2="trim" ${c.trim!==false?'checked':''}> Rapikan spasi</label>
+    ${numOps?'':`<label class="chk"><input type="checkbox" data-ck2="numberOnly" ${c.numberOnly?'checked':''}> Ambil angka saja (Rp 1.250.000 → 1250000)</label>`}
+    <div class="row2" style="grid-template-columns:1fr 1fr"><select data-ck2="numFormat" aria-label="Format angka">${opt({auto:'Format angka: otomatis',id:'Indonesia (1.234,56)',en:'Internasional (1,234.56)'},c.numFormat||'auto')}</select><input data-ck2="tolerance" type="number" step="any" value="${esc(c.tolerance??'')}" placeholder="Toleransi ±" aria-label="Toleransi"></div>
+   </details></div>`}).join('');
+ return h+`<button id="addCd">+ Kondisi</button>`}
+
+/* ---------- panel events ---------- */
+$('#side').addEventListener('input',e=>{const n=N(sel);if(!n)return;const t=e.target;
+ if(t.dataset.k){const k=t.dataset.k;
+  if(k==='dbType'){if(n.data.port===''||Object.values(DBP).includes(+n.data.port))n.data.port=DBP[t.value];n.data.dbType=t.value;render();return}
+  if(k==='protocol'){if(n.data.port===''||Object.values(PORTS).includes(+n.data.port))n.data.port=PORTS[t.value];n.data.protocol=t.value;render();return}
+  n.data[k]=t.type==='number'?(t.value===''?'':+t.value):t.value;cards();return}
+ if(t.dataset.gk){n.data[t.dataset.gk]=t.type==='checkbox'?t.checked:t.value;if(t.tagName==='SELECT'||t.type==='checkbox')render();else cards();return}
+ if(t.dataset.xk){const x=n.data.extracts[+t.closest('.ext').dataset.x];x[t.dataset.xk]=t.value;if(t.tagName==='SELECT')render();else cards();return}
+ if(t.dataset.ck2){const c=n.data.conditions[+t.closest('.cond').dataset.cd];const k=t.dataset.ck2;c[k]=t.type==='checkbox'?t.checked:t.value;if(t.tagName==='SELECT'||t.type==='checkbox')render();else cards();return}
+ if(t.dataset.qk){const q=n.data.queries[+t.closest('.qry').dataset.q];q[t.dataset.qk]=t.value;if(t.tagName==='SELECT')render();else cards();return}
+ if(t.dataset.ck){const c=n.data.columns[+t.closest('.col').dataset.c];c[t.dataset.ck]=t.value;if(t.tagName==='SELECT')render();else cards();return}
+ if(t.dataset.sk){const i=+t.closest('.step').dataset.s;n.data.steps[i][t.dataset.sk]=t.value;if(t.tagName==='SELECT')render();else cards()}});
+$('#side').addEventListener('change',async e=>{const n=N(sel);if(e.target.id!=='f_file'||!n)return;const f=e.target.files[0];if(!f)return;
+ $('#fInfo').textContent='Mengunggah '+f.name+'…';const fd=new FormData();fd.append('file',f);
+ try{const r=await api('/api/uploads',{method:'POST',body:fd});n.data.fileId=r.fileId;n.data.fileName=r.fileName;render();log('ok',`File "${r.fileName}" tersimpan di server (${(r.size/1024).toFixed(1)} KB)`)}
+ catch(err){$('#fInfo').textContent='Gagal: '+err.message}});
+$('#side').addEventListener('click',e=>{const n=N(sel);if(!n)return;const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.src){n.data.source=t.dataset.src;render()}
+ if(t.dataset.dest){n.data.dest=t.dataset.dest;render()}
+ if(t.dataset.fmt){n.data.format=t.dataset.fmt;render()}
+ if(t.dataset.gmode){n.data.mode=t.dataset.gmode;render()}
+ if(t.id==='addC'){n.data.columns.push({name:'kolom'+(n.data.columns.length+1),kind:'fixed',value:''});render()}
+ if(t.id==='prevB')preview(n);
+ if(t.id==='addG'){n.data.steps.push({action:'get',xpath:'',prop:'text',var:''});render()}
+ if(t.dataset.rsrc){n.data.source=t.dataset.rsrc;render()}
+ if(t.dataset.vcomb){n.data.combine=t.dataset.vcomb;render()}
+ if(t.dataset.vfail){n.data.onFail=t.dataset.vfail;render()}
+ if(t.id==='addXt'){n.data.extracts.push({var:'',mode:'cell',row:'1',column:''});render()}
+ if(t.id==='addCd'){n.data.conditions.push({left:'',op:'eq',right:'',trim:true});render()}
+ if(t.dataset.ins!==undefined){insertVar(t.dataset.ins);return}
+ const xe=t.closest('.ext');if(xe){const i=+xe.dataset.x,a=n.data.extracts;if(t.dataset.xrm){a.splice(i,1);render()}if(t.dataset.xmv){const j=i+ +t.dataset.xmv;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];render()}}}
+ const ce=t.closest('.cond');if(ce){const i=+ce.dataset.cd,a=n.data.conditions;if(t.dataset.crm2){a.splice(i,1);render()}if(t.dataset.cmv2){const j=i+ +t.dataset.cmv2;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];render()}}}
+ if(t.id==='addQ'){n.data.queries.push({sql:'',check:'none',column:'',expect:''});render()}
+ if(t.dataset.save){n.data.saveAs=t.dataset.save;render()}
+ if(t.id==='dbTest')dbTest(n);
+ const qe=t.closest('.qry');if(qe){const i=+qe.dataset.q,a=n.data.queries;if(t.dataset.qrm){a.splice(i,1);render()}if(t.dataset.qmv){const j=i+ +t.dataset.qmv;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];render()}}}
+ const col=t.closest('.col');if(col){const i=+col.dataset.c,a=n.data.columns;if(t.dataset.crm){a.splice(i,1);render()}if(t.dataset.cmv){const j=i+ +t.dataset.cmv;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];render()}}}
+ if(t.id==='pwT'){const i=$('#f_password');i.type=i.type==='password'?'text':'password';t.textContent=i.type==='password'?'Lihat':'Sembunyi'}
+ if(t.id==='addX'){n.data.steps.push({action:'click',xpath:'',value:''});render()}
+ if(t.id==='addU'){n.data.steps.push({action:'open',xpath:'',value:''});render()}
+ const st=t.closest('.step');if(st){const i=+st.dataset.s,a=n.data.steps;if(t.dataset.rm){a.splice(i,1);render()}if(t.dataset.mv){const j=i+ +t.dataset.mv;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];render()}}}
+ if(t.id==='delN')delNode(n.id)});
+function delNode(id){S.nodes=S.nodes.filter(n=>n.id!==id);S.edges=S.edges.filter(e=>e.from!==id&&e.to!==id);sel=null;render()}
+
+/* ---------- canvas ---------- */
+document.querySelectorAll('.tpl').forEach(t=>{t.addEventListener('dragstart',e=>e.dataTransfer.setData('t',t.dataset.t));
+ t.addEventListener('dblclick',()=>{const n=add(t.dataset.t,60-S.pan.x+Math.random()*80,60-S.pan.y+Math.random()*80);sel=n.id;render()})});
+const cv=$('#cv');cv.addEventListener('dragover',e=>e.preventDefault());
+cv.addEventListener('drop',e=>{e.preventDefault();const t=e.dataTransfer.getData('t');if(!META[t])return;const r=cv.getBoundingClientRect();const n=add(t,Math.round(e.clientX-r.left-S.pan.x-110),Math.round(e.clientY-r.top-S.pan.y-25));sel=n.id;render()});
+let act=null;
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),wx=e.clientX-r.left-S.pan.x,wy=e.clientY-r.top-S.pan.y;
+ const path=e.target.closest('path[data-e]');if(path){S.edges.splice(+path.dataset.e,1);render();return}
+ const nodeEl=e.target.closest('.node');
+ if(e.target.dataset.out){act={k:'wire',from:nodeEl.dataset.id};cv.setPointerCapture(e.pointerId);return}
+ if(nodeEl){const n=N(nodeEl.dataset.id);act={k:'move',n,dx:wx-n.x,dy:wy-n.y,moved:false};if(sel!==n.id){sel=n.id;render(false)}cv.setPointerCapture(e.pointerId);return}
+ act={k:'pan',sx:e.clientX-S.pan.x,sy:e.clientY-S.pan.y,moved:false};cv.classList.add('pan');cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!act)return;const r=cv.getBoundingClientRect(),wx=e.clientX-r.left-S.pan.x,wy=e.clientY-r.top-S.pan.y;
+ if(act.k==='move'){act.moved=true;act.n.x=Math.round((wx-act.dx)/11)*11;act.n.y=Math.round((wy-act.dy)/11)*11;const el=document.querySelector(`.node[data-id="${CSS.escape(act.n.id)}"]`);el.style.left=act.n.x+'px';el.style.top=act.n.y+'px';wires()}
+ if(act.k==='wire')wires({a:pt(act.from,1),b:{x:wx,y:wy}});
+ if(act.k==='pan'){S.pan.x=e.clientX-act.sx;S.pan.y=e.clientY-act.sy;act.moved=true;$('#world').style.transform=`translate(${S.pan.x}px,${S.pan.y}px)`}});
+cv.addEventListener('pointerup',e=>{if(!act)return;const a=act;act=null;
+ if(a.k==='wire'){const tgt=document.elementFromPoint(e.clientX,e.clientY);const ne=tgt&&tgt.closest('.node');
+  if(ne&&ne.dataset.id!==a.from&&N(ne.dataset.id).type!=='start'&&!S.edges.some(x=>x.from===a.from&&x.to===ne.dataset.id)){S.edges.push({from:a.from,to:ne.dataset.id});render();return}wires();return}
+ if(a.k==='pan'){cv.classList.remove('pan');if(!a.moved&&sel){sel=null;render(false)}return}
+ if(a.k==='move'&&a.moved)save()});
+document.addEventListener('keydown',e=>{if((e.key==='Delete'||e.key==='Backspace')&&sel&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))delNode(sel)});
+
+/* ---------- header ---------- */
+$('#wfName').addEventListener('input',e=>{S.name=e.target.value;save()});
+$('#wfSel').addEventListener('change',async e=>{await saveNow();openWf(e.target.value)});
+$('#bNew').onclick=async()=>{await saveNow();createWf(false)};
+let delArm=0;$('#bDel').onclick=async()=>{if(Date.now()-delArm>3000){delArm=Date.now();$('#bDel').textContent='Klik lagi untuk hapus';setTimeout(()=>$('#bDel').textContent='Hapus',3000);return}
+ await api('/api/workflows/'+S.id,{method:'DELETE'});const list=await refreshList();list.length?openWf(list[0].id):createWf(false);$('#bDel').textContent='Hapus'};
+const exportObj=()=>{const o=toServer();o.nodes=o.nodes.map(n=>'password' in n.data?{...n,data:{...n.data,password:''}}:n);return o};
+let mode='exp';
+function openM(m){mode=m;$('#mT').textContent=m==='exp'?'Export workflow (JSON, tanpa password)':'Import — tempel JSON, akan menggantikan isi workflow ini';$('#mOk').style.display=m==='exp'?'none':'';$('#mCopy').style.display=m==='exp'?'':'none';
+ $('#mTx').value=m==='exp'?JSON.stringify(exportObj(),null,2):'';$('#modal').classList.add('on')}
+$('#bExp').onclick=()=>openM('exp');$('#bImp').onclick=()=>openM('imp');$('#mX').onclick=()=>$('#modal').classList.remove('on');
+$('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mTx').value);$('#mCopy').textContent='Tersalin ✓'}catch(e){$('#mTx').select();$('#mCopy').textContent='Tekan Ctrl+C'}setTimeout(()=>$('#mCopy').textContent='Salin',1500)};
+$('#mOk').onclick=()=>{try{const j=JSON.parse($('#mTx').value);fromServer({id:S.id,name:j.name||S.name,nodes:j.nodes||[],edges:j.edges||[]});render();$('#modal').classList.remove('on');log('ok','Workflow diimpor.')}catch(err){$('#mT').textContent='JSON tidak valid: '+err.message}};
+
+/* ---------- variabel ---------- */
+let runVars={},lastField=null;
+function loadVars(){try{runVars=JSON.parse(localStorage.getItem('qaflow.vars.'+S.id)||'{}')}catch(e){runVars={}}renderVars()}
+function saveVars(){try{localStorage.setItem('qaflow.vars.'+S.id,JSON.stringify(runVars))}catch(e){}}
+function renderVars(){const names=Object.keys(runVars);$('#vcount').textContent=names.length?`(${names.length})`:'';
+ $('#vars').innerHTML=names.length?`<table class="vtab">${names.map(v=>`<tr><td>{{${esc(v)}}}</td><td>${esc(runVars[v].type)}</td><td>${esc(runVars[v].preview)}</td></tr>`).join('')}</table>`:'<div style="color:#8d96ad">Belum ada variabel. Variabel dibuat oleh aksi "Ambil nilai" di Skenario, "Simpan ke variabel" di Database, dan kartu Baca File.</div>'}
+document.querySelector('.ltabs').addEventListener('click',e=>{const b=e.target.closest('button[data-lt]');if(!b)return;document.querySelectorAll('.ltabs button').forEach(x=>x.classList.toggle('on',x===b));$('#log').hidden=b.dataset.lt!=='log';$('#vars').hidden=b.dataset.lt!=='vars'});
+$('#side').addEventListener('focusin',e=>{if(e.target.matches('input[type=text],input:not([type]),input[type=url],textarea'))lastField=e.target.id||e.target});
+$('#side').addEventListener('mousedown',e=>{if(e.target.closest('[data-ins]'))e.preventDefault()});
+function insertVar(name){let el=typeof lastField==='string'?document.getElementById(lastField):lastField;if(!el||!document.body.contains(el)){log('warn','Klik dulu kolom yang ingin diisi, lalu klik nama variabel.');return}
+ const tok=`{{${name}}}`,s0=el.selectionStart??el.value.length,s1=el.selectionEnd??s0;el.value=el.value.slice(0,s0)+tok+el.value.slice(s1);el.focus();try{el.setSelectionRange(s0+tok.length,s0+tok.length)}catch(e){}el.dispatchEvent(new Event('input',{bubbles:true}))}
+
+/* ---------- run ---------- */
+const logEl=$('#log');
+function log(level,msg,t){const d=document.createElement('div');d.className=level;const time=new Date(t||Date.now()).toLocaleTimeString('id-ID');
+ const parts=String(msg).split(/(\/runs\/[A-Za-z0-9_-]+\/[^\s]+)/);d.append(time+'  ');parts.forEach((p,i)=>{if(i%2){const a=document.createElement('a');a.href=p;a.target='_blank';a.textContent=decodeURIComponent(p);d.append(a)}else d.append(p)});
+ logEl.appendChild(d);logEl.scrollTop=1e9}
+$('#bRun').onclick=async()=>{if(running)return;await saveNow();running=true;$('#bRun').disabled=true;$('#bRun').textContent='Berjalan…';status={};runVars={};renderVars();render(false);logEl.innerHTML='';
+ try{const {runId}=await api(`/api/workflows/${S.id}/run`,{method:'POST'});const es=new EventSource(`/api/runs/${runId}/events`);
+  es.onmessage=m=>{const ev=JSON.parse(m.data);if(ev.type==='log')log(ev.level,ev.msg,ev.t);if(ev.type==='var'){runVars[ev.name]={type:ev.vtype,preview:ev.preview};renderVars()}if(ev.type==='node'){status[ev.nodeId]=ev.status;const el=document.querySelector(`.node[data-id="${CSS.escape(ev.nodeId)}"]`);if(el){el.classList.remove('running','ok','failed');el.classList.add(ev.status)}wires()}
+   if(ev.type==='done'){es.close();saveVars();side();done()}};
+  es.onerror=()=>{es.close();log('error','Koneksi log terputus');done()}}
+ catch(e){log('error',e.message);done()}};
+function done(){running=false;$('#bRun').disabled=false;$('#bRun').textContent='▶ Jalankan'}
+
+/* ---------- start ---------- */
+(async()=>{log('info','Menghubungkan ke server…');try{const list=await refreshList();let last=null;try{last=localStorage.getItem('qaflow.last')}catch(e){}
+ if(!list.length)await createWf(true);else await openWf(list.some(w=>w.id===last)?last:list[0].id);logEl.innerHTML='';log('info','Siap. Tekan “Jalankan” untuk mengeksekusi workflow.')}
+ catch(e){log('error','Server tidak bisa dihubungi: '+e.message)}})();
+}
+</script>
+</body>
+</html>
