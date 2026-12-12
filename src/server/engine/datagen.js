@@ -2,6 +2,7 @@
 // Dipakai saat run dan untuk pratinjau di UI, jadi hasilnya selalu sama untuk seed yang sama.
 import { Faker, id_ID, en, base } from '@faker-js/faker';
 import { DATE_FORMATS } from '@/shared/constants';
+import { parsePattern } from '@/shared/pattern';
 
 // Pembuat nilai untuk jenis "Data acak realistis" (labelnya ada di shared/constants FAKE_TYPES)
 export const FAKES = {
@@ -37,6 +38,31 @@ function formatDate(d, fmt) {
   const Y = d.getFullYear(), M = pad(d.getMonth() + 1), D = pad(d.getDate());
   return fmt.replace('YYYY', Y).replace('MM', M).replace('DD', D);
 }
+
+/** Isi satu nilai dari token pola (lihat shared/pattern.ts). */
+function renderPattern(tokens, { f, row, now, rec }) {
+  return tokens
+    .map((t) => {
+      switch (t.type) {
+        case 'text': return t.value;
+        case 'digits': return f.string.numeric({ length: t.length, allowLeadingZeros: true });
+        case 'upper': return f.string.alpha({ length: t.length, casing: 'upper' });
+        case 'lower': return f.string.alpha({ length: t.length, casing: 'lower' });
+        case 'alnum': return f.string.alphanumeric({ length: t.length, casing: 'upper' });
+        case 'hex': return f.string.hexadecimal({ length: t.length, casing: 'lower', prefix: '' });
+        case 'seq': return String(row + 1).padStart(t.pad, '0');
+        case 'range': return String(f.number.int({ min: t.min, max: t.max }));
+        case 'pick': return f.helpers.arrayElement(t.options);
+        case 'year': return String(now.getFullYear());
+        case 'month': return pad(now.getMonth() + 1);
+        case 'day': return pad(now.getDate());
+        case 'column': return toText(rec[t.name]);
+        default: return '';
+      }
+    })
+    .join('');
+}
+const toText = (v) => (v === null || v === undefined ? '' : String(v));
 
 /** Ubah teks seed jadi angka. Seed kosong = acak, tapi tetap dicatat agar bisa diulang. */
 export function seedNumber(seed) {
@@ -105,9 +131,17 @@ export function generateData(d, { limit } = {}) {
   const rows = [];
   const badRows = [];
 
+  // pola diurai sekali per kolom; kolom boleh merujuk kolom sebelumnya dengan {nama}
+  const patterns = cols.map((c, i) => {
+    if (c.kind !== 'pattern') return null;
+    const { tokens, errors } = parsePattern(String(c.value || ''), cols.slice(0, i).map((x) => x.name));
+    if (errors.length) throw new Error(`Pola kolom "${c.name}": ${errors.join('; ')}`);
+    return tokens;
+  });
+
   for (let r = 0; r < count; r++) {
     const rec = {};
-    const row = cols.map((c) => {
+    const row = cols.map((c, ci) => {
       let v;
       switch (c.kind) {
         case 'fixed':
@@ -117,16 +151,7 @@ export function generateData(d, { limit } = {}) {
           v = (Number(c.start) || 0) + r * (Number(c.step) || 1);
           break;
         case 'pattern':
-          v = String(c.value || '').replace(/\{([^}]+)\}/g, (m, key) => {
-            const k = key.trim();
-            if (k === 'urut') return r + 1;
-            if (k === 'tahun') return now.getFullYear();
-            if (k === 'bulan') return pad(now.getMonth() + 1);
-            if (k === 'hari') return pad(now.getDate());
-            const acak = k.match(/^acak:(\d+)$/);
-            if (acak) return f.string.numeric({ length: Math.min(Number(acak[1]) || 1, 30), allowLeadingZeros: true });
-            return k in rec ? rec[k] : m; // {NamaKolom} = nilai kolom sebelumnya di baris yang sama
-          });
+          v = renderPattern(patterns[ci], { f, row: r, now, rec });
           break;
         case 'fake':
           v = (FAKES[c.fake] || FAKES.name)[1](f);

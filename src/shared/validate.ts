@@ -3,6 +3,7 @@ import {
   CHECKS, CHECK_NEEDS_VALUE, CHECK_NUMERIC, DB_TYPES, NEEDS_VALUE, NEEDS_VAR, NEEDS_XPATH,
   NO_RIGHT, OPS, READ_MODES, ACTIONS,
 } from "./constants";
+import { parsePattern } from "./pattern";
 import { isReadOnlySql } from "./sql";
 import type { NodeDataMap, NodeType, WorkflowNode } from "./types";
 
@@ -57,7 +58,10 @@ const rules: Rules = {
         const n = `kolom ${i + 1}`;
         if (blank(c.name)) p.push(`nama ${n} kosong`);
         if (c.kind === "list" && !String(c.value || "").split(",").some((s) => s.trim())) p.push(`daftar pilihan ${n} kosong`);
-        if (c.kind === "pattern" && blank(c.value)) p.push(`pola ${n} kosong`);
+        if (c.kind === "pattern") {
+          if (blank(c.value)) p.push(`pola ${n} kosong`);
+          else parsePattern(String(c.value), cols.slice(0, i).map((x) => x.name)).errors.forEach((e) => p.push(`${n}: ${e}`));
+        }
         if (c.kind === "number" && Number(c.min) > Number(c.max)) p.push(`${n}: min lebih besar dari max`);
         if (c.kind === "date" && ((c.from && isNaN(+new Date(c.from))) || (c.to && isNaN(+new Date(c.to))))) p.push(`${n}: tanggal tidak valid`);
       });

@@ -148,7 +148,22 @@ Membuat file **CSV**, **XLSX**, atau **PDF**. Hasilnya bisa langsung dikirim lew
 | Tanggal acak | dari, sampai, format | `21/02/2026` |
 | Pilih dari daftar | `Jakarta, Bandung, Surabaya` | `Bandung` |
 
-Token pola: `{urut}`, `{tahun}`, `{bulan}`, `{hari}`, `{acak:N}` (N digit acak), dan `{nama kolom}` untuk memakai nilai kolom sebelumnya di baris yang sama, misalnya `Pelanggan {nama} ({id})`.
+Token pola (bisa digabung bebas dengan teks tetap):
+
+| Token | Hasil | Contoh |
+|---|---|---|
+| `{acak:N}` | N digit angka acak | `{acak:4}` → `0471` |
+| `{huruf:N}` | N huruf besar acak | `{huruf:3}` → `QKD` |
+| `{kecil:N}` | N huruf kecil acak | `{kecil:3}` → `mxa` |
+| `{alnum:N}` | N huruf besar + angka acak | `{alnum:6}` → `7KQ2ZD` |
+| `{hex:N}` | N karakter heksadesimal | `{hex:8}` → `9f3a0c1e` |
+| `{urut}` / `{urut:N}` | nomor urut baris (diisi nol sampai N digit) | `{urut:5}` → `00001` |
+| `{angka:min-max}` | angka acak dalam rentang | `{angka:1-31}` → `17` |
+| `{pilih:A\|B\|C}` | salah satu pilihan | `{pilih:L\|P}` → `P` |
+| `{tahun}` `{bulan}` `{hari}` | tanggal hari ini | `2026`, `12`, `07` |
+| `{nama kolom}` | nilai kolom sebelumnya di baris yang sama | `Pelanggan {nama} ({id})` |
+
+Contoh: `L00003{acak:13}` → `L000038264019375521`, `L{urut:5}{alnum:13}` → `L00001K7Q2ZD9M0X4PA`, `INV-{tahun}{bulan}-{urut:4}` → `INV-202612-0001`. N maksimal 100. Token yang salah tulis langsung ditandai ⚠ di kartu.
 
 - **Seed:** dengan seed yang sama, datanya selalu sama di setiap run. Kalau dikosongkan, seed dipilih acak dan nilainya ditulis di log, sehingga run yang gagal bisa diulang dengan data yang persis sama.
 - **Negatif %:** persentase baris yang salah satu nilainya diganti data rusak (kosong, spasi, `-999`, teks 300 karakter, `<script>`, emoji, `NULL`, tanggal `9999-99-99`, dan lain-lain), untuk menguji validasi import. Nomor barisnya ditulis di log. Mengubah persentase ini tidak mengubah isi data lainnya.
