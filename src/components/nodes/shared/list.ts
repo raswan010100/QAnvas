@@ -1,0 +1,17 @@
+import { move } from "@/lib/utils";
+import type { Update } from "../types";
+
+type ArrayKeys<D> = { [K in keyof D]: D[K] extends unknown[] ? K : never }[keyof D];
+type ItemOf<D, K extends keyof D> = D[K] extends (infer I)[] ? I : never;
+
+/** Aksi standar untuk daftar di dalam data kartu: tambah, ubah, pindah, hapus. */
+export function listEditor<D, K extends ArrayKeys<D>>(update: Update<D>, key: K) {
+  type Item = ItemOf<D, K>;
+  const list = (d: D) => d[key] as unknown as Item[];
+  return {
+    add: (item: Item) => update((d) => void list(d).push(item)),
+    edit: (i: number, patch: Partial<Item>) => update((d) => void Object.assign(list(d)[i] as object, patch)),
+    move: (i: number, dir: -1 | 1) => update((d) => void ((d[key] as unknown) = move(list(d), i, i + dir))),
+    remove: (i: number) => update((d) => void list(d).splice(i, 1)),
+  };
+}

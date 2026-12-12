@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Warna dasar. Mode gelap mengikuti pengaturan sistem. */
+:root {
+  --bg: #eef2ff;
+  --canvas: #f7f8fc;
+  --panel: #ffffff;
+  --ink: #10131c;
+  --muted: #5b6378;
+  --line: #d6dbea;
+  --accent: #1240e0;
+  --danger: #d92d4a;
+  --success: #0e9f6e;
+  --warning: #f5b400;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0d18;
+    --canvas: #0f1322;
+    --panel: #141a2c;
+    --ink: #e8ebf5;
+    --muted: #8d96ad;
+    --line: #252d45;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-console: #0a0d18;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body { @apply bg-bg text-ink font-sans text-sm antialiased; }
+  * { min-width: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* Latar kanvas bertitik */
+.canvas-grid {
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--line) 1.2px, transparent 1.3px);
+  background-size: 22px 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

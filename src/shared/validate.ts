@@ -1,0 +1,145 @@
+// Validasi isi kartu. Satu-satunya sumber aturan: dipakai UI (tanda ⚠) dan server (sebelum run).
+import {
+  CHECKS, CHECK_NEEDS_VALUE, CHECK_NUMERIC, DB_TYPES, NEEDS_VALUE, NEEDS_VAR, NEEDS_XPATH,
+  NO_RIGHT, OPS, READ_MODES, ACTIONS,
+} from "./constants";
+import { isReadOnlySql } from "./sql";
+import type { NodeDataMap, NodeType, WorkflowNode } from "./types";
+
+export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const hasVar = (v: unknown) => /\{\{/.test(String(v ?? ""));
+const blank = (v: unknown) => String(v ?? "").trim() === "";
+const badVar = (v: unknown) => !VAR_NAME.test(String(v ?? ""));
+const varMsg = (v: unknown, where: string) => `nama variabel ${where} ${blank(v) ? "kosong" : "tidak valid"}`;
+
+type Rules = { [T in NodeType]: (d: NodeDataMap[T]) => string[] };
+
+const rules: Rules = {
+  start: () => [],
+
+  upload(d) {
+    const p: string[] = [];
+    if (d.source === "local" && !d.fileId) p.push("file belum diunggah");
+    if (d.source === "url" && blank(d.fileUrl)) p.push("URL file kosong");
+    if (blank(d.host)) p.push(d.protocol === "http" ? "URL endpoint kosong" : "host kosong");
+    if (blank(d.username)) p.push("username kosong");
+    if (blank(d.password)) p.push("password kosong");
+    return p;
+  },
+
+  download(d) {
+    const p: string[] = [];
+    if (d.protocol === "http") {
+      if (!/^https?:\/\//.test(d.host || "") && !hasVar(d.host)) p.push("URL file harus diawali http:// atau https://");
+    } else {
+      if (blank(d.host)) p.push("host kosong");
+      if (blank(d.remoteFile)) p.push("path file di server kosong");
+      if (blank(d.username)) p.push("username kosong");
+      if (blank(d.password)) p.push("password kosong");
+    }
+    if (d.dest === "folder" && blank(d.localPath)) p.push("folder tujuan kosong");
+    return p;
+  },
+
+  generate(d) {
+    const p: string[] = [];
+    if (!["csv", "xlsx", "pdf"].includes(d.format)) p.push("format harus csv, xlsx, atau pdf");
+    if (d.mode === "manual") {
+      if (blank(d.manual)) p.push("data manual kosong");
+    } else {
+      const cols = d.columns || [];
+      const rows = Number(d.rows);
+      if (!cols.length) p.push("belum ada kolom");
+      if (!(rows >= 1 && rows <= 100000)) p.push("jumlah baris harus 1–100000");
+      const pct = Number(d.badPct || 0);
+      if (!(pct >= 0 && pct <= 100)) p.push("data negatif harus 0–100%");
+      cols.forEach((c, i) => {
+        const n = `kolom ${i + 1}`;
+        if (blank(c.name)) p.push(`nama ${n} kosong`);
+        if (c.kind === "list" && !String(c.value || "").split(",").some((s) => s.trim())) p.push(`daftar pilihan ${n} kosong`);
+        if (c.kind === "pattern" && blank(c.value)) p.push(`pola ${n} kosong`);
+        if (c.kind === "number" && Number(c.min) > Number(c.max)) p.push(`${n}: min lebih besar dari max`);
+        if (c.kind === "date" && ((c.from && isNaN(+new Date(c.from))) || (c.to && isNaN(+new Date(c.to))))) p.push(`${n}: tanggal tidak valid`);
+      });
+      const names = cols.map((c) => String(c.name || "").trim()).filter(Boolean);
+      if (new Set(names).size !== names.length) p.push("ada nama kolom yang sama");
+    }
+    if (d.dest === "folder" && blank(d.localPath)) p.push("folder tujuan kosong");
+    return p;
+  },
+
+  database(d) {
+    const p: string[] = [];
+    if (!(d.dbType in DB_TYPES)) p.push("jenis database tidak dikenal");
+    if (d.dbType === "sqlite") {
+      if (blank(d.file)) p.push("path file SQLite kosong");
+    } else {
+      if (blank(d.host)) p.push("host kosong");
+      if (blank(d.username)) p.push("username kosong");
+    }
+    const queries = d.queries || [];
+    if (!queries.some((q) => !blank(q.sql))) p.push("belum ada query");
+    queries.forEach((q, i) => {
+      if (blank(q.sql)) return;
+      const n = `query ${i + 1}`;
+      if (d.readOnly && !hasVar(q.sql) && !isReadOnlySql(q.sql)) p.push(`${n} bukan SELECT (mode hanya baca)`);
+      if (q.check && !(q.check in CHECKS)) p.push(`cek ${n} tidak dikenal`);
+      if (CHECK_NEEDS_VALUE.includes(q.check) && blank(q.expect)) p.push(`nilai cek ${n} kosong`);
+      if (CHECK_NUMERIC.includes(q.check) && !blank(q.expect) && !hasVar(q.expect) && isNaN(Number(q.expect))) p.push(`nilai cek ${n} harus angka`);
+      if (!blank(q.saveVar) && badVar(q.saveVar)) p.push(varMsg(q.saveVar, n));
+    });
+    if ((d.saveAs === "csv" || d.saveAs === "xlsx") && d.dest === "folder" && blank(d.localPath)) p.push("folder tujuan kosong");
+    return p;
+  },
+
+  scenario(d) {
+    const p: string[] = [];
+    if (blank(d.url)) p.push("URL kosong");
+    (d.steps || []).forEach((s, i) => {
+      const n = `langkah ${i + 1}`;
+      if (!(s.action in ACTIONS)) p.push(`aksi ${n} tidak dikenal`);
+      if (NEEDS_XPATH.includes(s.action) && blank(s.xpath)) p.push(`XPath ${n} kosong`);
+      if (NEEDS_VALUE[s.action] && blank(s.value)) p.push(`${NEEDS_VALUE[s.action]} ${n} kosong`);
+      if (NEEDS_VAR.includes(s.action) && badVar(s.var)) p.push(varMsg(s.var, n));
+      if (s.action === "download" && !blank(s.var) && badVar(s.var)) p.push(varMsg(s.var, n));
+      if (s.action === "get" && s.prop === "attr" && blank(s.attr)) p.push(`nama atribut ${n} kosong`);
+    });
+    return p;
+  },
+
+  readfile(d) {
+    const p: string[] = [];
+    if (d.source === "path" && blank(d.path)) p.push("path file kosong");
+    const xs = d.extracts || [];
+    if (!xs.length) p.push("belum ada nilai yang diambil");
+    xs.forEach((x, i) => {
+      const n = `ambil nilai ${i + 1}`;
+      if (badVar(x.var)) p.push(varMsg(x.var, n));
+      if (!(x.mode in READ_MODES)) p.push(`mode ${n} tidak dikenal`);
+      if (x.mode === "lookup" && (blank(x.findColumn) || blank(x.findValue))) p.push(`${n}: kolom dan nilai yang dicari wajib diisi`);
+      if (x.mode === "after" && blank(x.label)) p.push(`${n}: label kosong`);
+      if (x.mode === "regex" && blank(x.pattern)) p.push(`${n}: pola kosong`);
+      if (x.mode === "contains" && blank(x.text)) p.push(`${n}: teks kosong`);
+      if (x.mode === "json" && blank(x.jsonPath)) p.push(`${n}: path JSON kosong`);
+    });
+    return p;
+  },
+
+  verify(d) {
+    const p: string[] = [];
+    const conds = d.conditions || [];
+    if (!conds.some((c) => !blank(c.left))) p.push("belum ada kondisi");
+    conds.forEach((c, i) => {
+      if (blank(c.left)) return;
+      if (!(c.op in OPS)) p.push(`operator kondisi ${i + 1} tidak dikenal`);
+      else if (!NO_RIGHT.includes(c.op) && String(c.right ?? "") === "") p.push(`nilai kanan kondisi ${i + 1} kosong`);
+    });
+    return p;
+  },
+};
+
+/** Daftar masalah pada kartu (kosong = siap dijalankan). */
+export function problems(node: Pick<WorkflowNode, "type" | "data">): string[] {
+  const rule = rules[node.type] as ((d: unknown) => string[]) | undefined;
+  return rule ? rule(node.data || {}) : [`jenis kartu "${node.type}" tidak dikenal`];
+}

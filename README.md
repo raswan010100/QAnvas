@@ -2,68 +2,97 @@
 
 Workflow builder untuk QA automation bergaya n8n. Kartu di-drag ke kanvas, disambungkan, lalu dijalankan.
 
-- **Express.js**: web server, REST API, dan menyajikan UI (fullstack dalam satu project)
-- **Playwright**: menjalankan kartu *Skenario* (buka URL, klik, isi teks, cek elemen lewat XPath)
-- **ssh2-sftp-client / basic-ftp**: menjalankan kartu *Upload File* ke server
+- **Next.js 16** (App Router) + **React 19** + **TypeScript**: UI dan API dalam satu project
+- **Tailwind CSS 4** + komponen ala shadcn/ui, ikon **lucide-react**, state **zustand**
+- **Playwright**: menjalankan kartu *Skenario* (XPath) dan membuat PDF
+- **ssh2-sftp-client / basic-ftp**: upload & download file
+- **mysql2 / pg / mssql / node:sqlite**: kartu *Database*
+
+> Versi Express.js yang lama ada di branch `express_js`.
 
 ## Menjalankan
 
-Butuh Node.js 22.13 atau lebih baru (SQLite memakai modul bawaan `node:sqlite`).
+Butuh Node.js 22.13 atau lebih baru.
 
 ```bash
 npm install          # otomatis mengunduh Chromium untuk Playwright
 cp .env.example .env # opsional, semua pengaturan punya nilai bawaan
-npm run dev          # atau: npm start
+npm run dev          # mode pengembangan, http://localhost:3000
 ```
 
-Buka http://localhost:3000. Saat pertama dibuka, sebuah *Contoh workflow* dibuat otomatis.
+Untuk pemakaian sehari-hari (lebih cepat):
 
-Agar browser terlihat saat skenario berjalan (berguna untuk debug), set `HEADLESS=false` di `.env`.
+```bash
+npm run build
+npm start            # atau: npm start -- -p 4000
+```
+
+Perintah lain: `npm run lint` (ESLint) dan `npm run typecheck` (TypeScript).
+
+QA Flow **tidak cocok di-deploy ke Vercel / serverless**, karena run Playwright butuh browser sungguhan dan bisa berjalan lama. Jalankan di laptop atau server sendiri dengan `next start`.
 
 ## Struktur project
 
 ```
-qa-flow/
-├── public/
-│   └── index.html            # UI editor (kanvas drag & drop, panel properti, log)
-├── src/
-│   ├── server.js             # entry point Express
-│   ├── store.js              # simpan workflow (file JSON)
-│   ├── routes/
-│   │   ├── workflows.js      # CRUD workflow + endpoint run
-│   │   ├── runs.js           # status run + stream log (Server-Sent Events)
-│   │   ├── uploads.js        # terima file dari kartu Upload (multer)
-│   │   ├── generate.js       # pratinjau data kartu Generate File
-│   │   └── db.js             # tes koneksi kartu Database
-│   └── engine/
-│       ├── runner.js         # urutkan kartu mengikuti sambungan lalu eksekusi
-│       ├── validate.js       # cek isian kartu sebelum dijalankan
-│       ├── datagen.js        # pembuat data (kolom, seed, data negatif)
-│       ├── db.js             # koneksi MySQL / PostgreSQL / SQL Server / SQLite
-│       ├── vars.js           # variabel {{...}}, pembaca angka (Rp 1.250.000 → 1250000)
-│       └── nodes/
-│           ├── upload.js     # SFTP / FTP / FTPS / HTTP upload
-│           ├── download.js   # SFTP / FTP / FTPS / HTTP download
-│           ├── generate.js   # buat file CSV / XLSX / PDF
-│           ├── database.js   # jalankan query + cek hasil
-│           ├── readfile.js   # Baca File → variabel
-│           ├── verify.js     # Verify: kondisi atas variabel
-│           └── scenario.js   # Playwright: langkah-langkah XPath
-└── data/                     # dibuat otomatis (sudah di .gitignore)
-    ├── workflows/            # <id>.json
-    ├── uploads/              # file yang diunggah dari UI
-    └── runs/<runId>/         # run.json + screenshot
+src/
+├── app/                              ← routing Next.js
+│   ├── page.tsx                        buka workflow terakhir (atau buat contoh)
+│   ├── workflows/[id]/page.tsx         halaman editor
+│   ├── runs/[runId]/[file]/route.ts    file hasil run (screenshot, CSV, PDF, …)
+│   └── api/                            route handler pengganti Express
+│       ├── workflows/                  daftar, buat, simpan, hapus, jalankan
+│       ├── runs/[id]/events/           stream log (Server-Sent Events)
+│       ├── uploads/                    file dari kartu Upload
+│       ├── generate/preview/           pratinjau data Generate File
+│       └── db/test/                    tes koneksi Database
+├── components/
+│   ├── ui/                           ← komponen dasar: Button, Input, Select, Field, Segmented, ItemCard, Dialog, …
+│   ├── editor/                       ← EditorApp (tata letak), Toolbar, dialog Import/Export
+│   ├── canvas/                       ← Canvas (geser, drop, kabel), NodeCard, Wires, Palette
+│   ├── panels/                       ← PropertyPanel, LogPanel, VariableHint (chip {{variabel}})
+│   └── nodes/                        ← satu folder per kartu
+│       ├── <kartu>/meta.ts             judul, ikon, warna, nilai awal, ringkasan
+│       ├── <kartu>/Form.tsx            isian di panel properti (+ komponen kecil pendukungnya)
+│       ├── shared/                     ServerFields, DestinationFields, NameField, listEditor
+│       ├── metas.ts                    daftar info semua kartu (urutan = urutan palet)
+│       └── registry.ts                 info + form semua kartu
+├── hooks/                            ← useAutosave, useRun (SSE)
+├── stores/editor.ts                  ← state editor (zustand)
+├── lib/                              ← api.ts (klien API), utils.ts (cn, move), samples.ts
+├── shared/                           ← dipakai UI DAN server
+│   ├── types.ts                        tipe workflow & data tiap kartu
+│   ├── constants.ts                    label & pilihan semua kartu
+│   ├── validate.ts                     aturan validasi (satu sumber: tanda ⚠ di UI + cek sebelum run)
+│   └── sql.ts                          deteksi query "hanya baca"
+└── server/                           ← hanya berjalan di server
+    ├── store.js                        simpan workflow (file JSON di data/)
+    ├── http.ts                         bantuan route handler
+    └── engine/                         mesin run
+        ├── runner.js                   urutkan kartu, eksekusi, kirim event
+        ├── vars.js                     variabel {{...}}, pembaca angka
+        ├── datagen.js                  pembuat data Generate File
+        ├── db.js                       koneksi database + cek hasil
+        └── nodes/                      upload, download, generate, database, scenario, readfile, verify
+
+data/                                 ← dibuat otomatis, sudah di .gitignore
+├── workflows/<id>.json
+├── uploads/
+└── runs/<runId>/                       run.json + screenshot + file hasil
 ```
 
-## Cara kerja eksekusi
+## Cara kerja
 
-1. Tombol **Jalankan** menyimpan workflow, lalu memanggil `POST /api/workflows/:id/run`.
-2. `runner.js` mencari kartu **Start**, mengikuti sambungannya, dan mengurutkan kartu secara topologis. Kartu yang tidak tersambung ke Start tidak ikut dijalankan.
-3. Setiap kartu divalidasi lalu dieksekusi. Kalau satu kartu gagal, run berhenti.
-4. Log dan status kartu dikirim langsung ke UI lewat SSE (`GET /api/runs/:runId/events`).
-5. Kartu Skenario menyimpan screenshot di akhir, atau saat gagal, ke `data/runs/<runId>/`. Link screenshot muncul di log.
+1. Editor (client) memuat workflow dari halaman server, lalu menyimpannya otomatis lewat `PUT /api/workflows/:id` setiap ada perubahan.
+2. Tombol **Jalankan** menyimpan dulu, lalu memanggil `POST /api/workflows/:id/run`.
+3. `server/engine/runner.js` mencari kartu **Start**, mengikuti sambungan, dan mengurutkan kartu secara topologis. Kartu yang tidak tersambung ke Start tidak ikut dijalankan.
+4. Setiap kartu divalidasi dengan `shared/validate.ts` (aturan yang sama dengan tanda ⚠ di UI), lalu dieksekusi.
+5. Log, status kartu, dan variabel dikirim langsung ke editor lewat SSE (`GET /api/runs/:id/events`).
 
-Semua kartu Skenario dalam satu run memakai **browser context yang sama**. Jadi kalau skenario pertama login, skenario berikutnya sudah dalam keadaan login.
+## Menambah jenis kartu baru
+
+1. **Data:** tambahkan tipe datanya di `src/shared/types.ts` (`NodeType` dan `NodeDataMap`), lalu aturan validasinya di `src/shared/validate.ts`.
+2. **Mesin:** buat `src/server/engine/nodes/<kartu>.js` berbentuk `export default async (node, ctx, shared) => { … }`. Pakai `ctx.log(level, pesan)` untuk log, `ctx.setVar(nama, nilai)` untuk variabel, dan lempar `Error` kalau gagal. Daftarkan di `handlers` pada `runner.js`.
+3. **UI:** buat folder `src/components/nodes/<kartu>/` berisi `meta.ts` dan `Form.tsx`, lalu daftarkan di `metas.ts` dan `registry.ts`.
 
 ## Variabel
 
@@ -226,6 +255,7 @@ Setiap langkah menunggu elemen siap sampai `STEP_TIMEOUT_MS` (bawaan 15 detik).
 - Teks pada langkah **Isi teks** (misalnya password login aplikasi yang diuji) disimpan apa adanya di file workflow.
 - Aplikasi ini **belum punya login**. Jalankan hanya di komputer sendiri atau jaringan internal. Jangan dibuka ke internet sebelum ditambah autentikasi.
 
+
 ## API
 
 | Method | Path | Fungsi |
@@ -234,13 +264,9 @@ Setiap langkah menunggu elemen siap sampai `STEP_TIMEOUT_MS` (bawaan 15 detik).
 | POST | `/api/workflows` | buat workflow |
 | GET / PUT / DELETE | `/api/workflows/:id` | baca / simpan / hapus |
 | POST | `/api/workflows/:id/run` | jalankan, mengembalikan `{ runId }` |
-| GET | `/api/runs/:runId` | status dan log run |
-| GET | `/api/runs/:runId/events` | stream log (SSE) |
+| GET | `/api/runs/:id` | status dan log run |
+| GET | `/api/runs/:id/events` | stream log (SSE) |
 | POST | `/api/uploads` | unggah file (multipart, field `file`) |
-
-## Menambah jenis kartu baru
-
-1. Buat handler di `src/engine/nodes/<nama>.js` dengan bentuk `export default async (node, ctx, shared) => { ... }`. Pakai `ctx.log(level, pesan)` untuk menulis log, dan lempar `Error` kalau gagal.
-2. Daftarkan handler di objek `handlers` pada `src/engine/runner.js`.
-3. Tambahkan aturan validasi di `src/engine/validate.js`.
-4. Di `public/index.html`, tambahkan entri di `META`, `defaults()`, `problems()`, `side()`, dan sebuah `.tpl` di palet.
+| POST | `/api/generate/preview` | pratinjau data Generate File |
+| POST | `/api/db/test` | tes koneksi Database |
+| GET | `/runs/:runId/:file` | file hasil run |

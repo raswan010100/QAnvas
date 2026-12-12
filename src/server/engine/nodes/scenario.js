@@ -1,0 +1,138 @@
+// Kartu "Skenario": buka URL lalu jalankan langkah-langkah berbasis XPath dengan Playwright.
+// Semua kartu Skenario dalam satu run memakai browser context yang sama,
+// jadi sesi login dari skenario sebelumnya tetap terbawa.
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { ACTIONS, GET_PROPS } from '@/shared/constants';
+import { interpolateDeep } from '../vars.js';
+
+export default async function scenario(node, ctx, shared) {
+  const d = node.data;
+  if (!shared.browser) {
+    shared.browser = await chromium.launch({
+      headless: process.env.HEADLESS !== 'false',
+      executablePath: process.env.BROWSER_PATH || undefined, // opsional: pakai Chrome yang sudah terpasang
+    });
+    shared.context = await shared.browser.newContext();
+  }
+  const page = await shared.context.newPage();
+  page.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS) || 15000);
+  const shot = (name) => page.screenshot({ path: path.join(ctx.runDir, name), fullPage: true }).catch(() => {});
+  let i = -1;
+  try {
+    const url = ctx.interp(d.url);
+    ctx.log('info', `Buka ${url}`);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+
+    for (i = 0; i < d.steps.length; i++) {
+      // {{variabel}} disisipkan per langkah, jadi nilai yang baru diambil bisa langsung dipakai
+      const s = interpolateDeep(d.steps[i], ctx.vars);
+      const loc = s.xpath && s.prop !== 'expr' ? page.locator(`xpath=${s.xpath}`).first() : null;
+      let extra = '';
+      switch (s.action) {
+        case 'open':
+          await page.goto(s.value, { waitUntil: 'domcontentloaded' });
+          break;
+        case 'click':
+          await loc.click();
+          break;
+        case 'type':
+          await loc.fill(s.value);
+          break;
+        case 'assertVisible':
+          await loc.waitFor({ state: 'visible' });
+          break;
+        case 'assertText':
+          try {
+            await loc.filter({ hasText: s.value }).waitFor({ state: 'visible' });
+          } catch {
+            const actual = (await loc.innerText({ timeout: 2000 }).catch(() => '(elemen tidak ditemukan)')).trim();
+            throw new Error(`teks "${actual.slice(0, 80)}" tidak mengandung "${s.value}"`);
+          }
+          break;
+        case 'wait':
+          await page.waitForTimeout(Number(s.value) || 0);
+          break;
+        case 'get': {
+          let v;
+          switch (s.prop) {
+            case 'value': v = await loc.inputValue(); break;
+            case 'attr': v = await loc.getAttribute(s.attr); break;
+            case 'count': v = await page.locator(`xpath=${s.xpath}`).count(); break;
+            case 'visible': v = await page.locator(`xpath=${s.xpath}`).first().isVisible(); break;
+            case 'enabled': await loc.waitFor({ state: 'attached' }); v = await loc.isEnabled(); break;
+            case 'checked': await loc.waitFor({ state: 'attached' }); v = await loc.isChecked(); break;
+            case 'expr':
+              // ekspresi XPath yang menghasilkan angka/teks, misalnya count(//tr) atau normalize-space(//h1)
+              v = await page.evaluate((x) => {
+                const r = document.evaluate(x, document, null, XPathResult.ANY_TYPE, null);
+                if (r.resultType === XPathResult.NUMBER_TYPE) return r.numberValue;
+                if (r.resultType === XPathResult.STRING_TYPE) return r.stringValue;
+                if (r.resultType === XPathResult.BOOLEAN_TYPE) return r.booleanValue;
+                const n = r.iterateNext();
+                return n ? n.textContent.trim() : null;
+              }, s.xpath);
+              break;
+            default: v = (await loc.innerText()).trim();
+          }
+          ctx.setVar(s.var, v);
+          extra = `→ {{${s.var}}}`;
+          break;
+        }
+        case 'style': {
+          const v = await loc.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return {
+              color: cs.color, backgroundColor: cs.backgroundColor, fontWeight: cs.fontWeight, fontSize: cs.fontSize,
+              fontStyle: cs.fontStyle, textDecoration: cs.textDecorationLine, textTransform: cs.textTransform,
+              fontFamily: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+            };
+          });
+          ctx.setVar(s.var, v);
+          extra = `→ {{${s.var}}}`;
+          break;
+        }
+        case 'table': {
+          const v = await loc.evaluate((el) => {
+            const table = el.closest('table') || el.querySelector('table') || el;
+            const text = (c) => c.innerText.replace(/\s+/g, ' ').trim();
+            const all = [...table.querySelectorAll('tr')];
+            let headRow = table.querySelector('thead tr') || all.find((r) => r.querySelector('th')) || all[0];
+            const columns = headRow ? [...headRow.children].map(text) : [];
+            const rows = all.filter((r) => r !== headRow && !r.closest('thead')).map((r) => [...r.children].map(text)).filter((r) => r.length);
+            return { columns: columns.map((c, i) => c || `Kolom ${i + 1}`), rows };
+          });
+          ctx.setVar(s.var, v);
+          extra = `→ {{${s.var}}}`;
+          break;
+        }
+        case 'download': {
+          const [dl] = await Promise.all([page.waitForEvent('download'), loc.click()]);
+          const name = dl.suggestedFilename().replace(/[\\/:*?"<>|]/g, '_') || 'download.bin';
+          const file = path.join(ctx.runDir, name);
+          await dl.saveAs(file);
+          shared.lastFile = { path: file, name };
+          extra = `→ /runs/${ctx.runId}/${encodeURIComponent(name)}`;
+          if (s.var) ctx.setVar(s.var, name);
+          break;
+        }
+        default:
+          throw new Error(`aksi "${s.action}" tidak dikenal`);
+      }
+      // nilai yang diketik tidak ditulis ke log (bisa berisi password)
+      const detail = s.action === 'type' ? `(${s.value.length} karakter)` : s.action === 'open' || s.action === 'wait' || s.action === 'assertText' ? s.value : s.action === 'get' ? `[${GET_PROPS[s.prop || 'text']}${s.prop === 'attr' ? ' ' + s.attr : ''}] ${extra}` : extra;
+      ctx.log('ok', `  ${i + 1}. ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd());
+    }
+    const file = `${node.id}.png`;
+    await shot(file);
+    ctx.log('info', `Screenshot: /runs/${ctx.runId}/${file}`);
+  } catch (e) {
+    const file = `${node.id}-gagal.png`;
+    await shot(file);
+    ctx.log('error', `Screenshot saat gagal: /runs/${ctx.runId}/${file}`);
+    const where = i >= 0 && d.steps[i] ? `Langkah ${i + 1} (${ACTIONS[d.steps[i].action]})` : `Membuka ${d.url}`;
+    throw new Error(`${where} gagal: ${String(e.message).split('\n')[0]}`);
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
