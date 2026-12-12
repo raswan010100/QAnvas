@@ -19,7 +19,10 @@ const STATUS: [string, string][] = [
 ];
 
 const SHORTCUTS: [string, string][] = [
-  ["Geser kanvas", "seret area kosong"],
+  ["Geser kanvas", "seret area kosong, atau scroll"],
+  ["Zoom", "Ctrl/⌘ + scroll, pinch di trackpad, atau tombol − / + di pojok kanan bawah"],
+  ["Zoom 100% / perbesar / perkecil", "Ctrl/⌘ + 0, Ctrl/⌘ +, Ctrl/⌘ −"],
+  ["Lihat semua kartu", "tombol Paskan (ikon kotak) di pojok kanan bawah"],
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
   ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],
   ["Simpan", "otomatis setiap ada perubahan"],

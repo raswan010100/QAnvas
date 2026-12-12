@@ -17,6 +17,8 @@ export type SaveState = "idle" | "saving" | "saved" | "error";
 interface EditorState {
   workflow: Workflow;
   pan: { x: number; y: number };
+  /** skala kanvas, 1 = 100% */
+  zoom: number;
   selectedId: string | null;
   saveState: SaveState;
   /** naik setiap kali isi workflow berubah; dipakai autosave */
@@ -40,6 +42,7 @@ interface EditorState {
   replaceGraph: (graph: Pick<Workflow, "name" | "nodes" | "edges">) => void;
   select: (id: string | null) => void;
   setPan: (pan: { x: number; y: number }) => void;
+  setView: (view: { pan: { x: number; y: number }; zoom: number }) => void;
   setSaveState: (s: SaveState) => void;
 
   startRun: () => void;
@@ -68,6 +71,7 @@ export const useEditor = create<EditorState>((set, get) => {
   return {
     workflow: { id: "", name: "", nodes: [], edges: [] },
     pan: { x: 40, y: 30 },
+    zoom: 1,
     selectedId: null,
     saveState: "idle",
     revision: 0,
@@ -140,6 +144,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     select: (selectedId) => set({ selectedId }),
     setPan: (pan) => set({ pan }),
+    setView: ({ pan, zoom }) => set({ pan, zoom }),
     setSaveState: (saveState) => set({ saveState }),
 
     startRun: () => set({ running: true, status: {}, logs: [], vars: {} }),

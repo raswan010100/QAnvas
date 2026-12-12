@@ -36,7 +36,7 @@ export function Palette() {
         );
       })}
       <p className="mt-3.5 text-xs text-muted max-[900px]:hidden">
-        Seret kartu ke kanvas (atau klik dua kali). Tarik dari titik kanan ke titik kiri kartu lain untuk menyambung. Klik garis lalu pilih “Hapus garis” untuk memutus sambungan. Seret latar untuk menggeser kanvas, tekan Delete untuk menghapus kartu. Perubahan tersimpan otomatis.
+        Seret kartu ke kanvas (atau klik dua kali). Tarik dari titik kanan ke titik kiri kartu lain untuk menyambung. Klik garis lalu pilih “Hapus garis” untuk memutus sambungan. Seret latar atau scroll untuk menggeser kanvas, Ctrl/⌘ + scroll untuk zoom, tekan Delete untuk menghapus kartu. Perubahan tersimpan otomatis.
       </p>
     </aside>
   );

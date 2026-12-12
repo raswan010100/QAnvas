@@ -7,7 +7,8 @@ import { NodeCard } from "./NodeCard";
 import { DRAG_TYPE } from "./Palette";
 import { WireMenu } from "./WireMenu";
 import { Wires } from "./Wires";
-import { snap } from "./geometry";
+import { fitView, snap, zoomAt } from "./geometry";
+import { ZoomControls } from "./ZoomControls";
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; moved: boolean }
@@ -24,15 +25,32 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
 
   const { nodes } = useEditor((s) => s.workflow);
   const pan = useEditor((s) => s.pan);
+  const zoom = useEditor((s) => s.zoom);
   const selectedId = useEditor((s) => s.selectedId);
   const status = useEditor((s) => s.status);
-  const { addNode, moveNode, commitMove, select, setPan, connect, removeNode, disconnect } = useEditor.getState();
+  const { addNode, moveNode, commitMove, select, setPan, setView, connect, removeNode, disconnect } = useEditor.getState();
 
-  // posisi pointer dalam koordinat kanvas (setelah digeser)
+  // posisi pointer dalam koordinat kanvas (setelah digeser dan di-zoom)
   const toWorld = (e: { clientX: number; clientY: number }) => {
     const r = ref.current!.getBoundingClientRect();
-    const p = useEditor.getState().pan;
-    return { x: e.clientX - r.left - p.x, y: e.clientY - r.top - p.y };
+    const { pan: p, zoom: z } = useEditor.getState();
+    return { x: (e.clientX - r.left - p.x) / z, y: (e.clientY - r.top - p.y) / z };
+  };
+
+  // zoom berpusat di titik layar (px, py), relatif terhadap kanvas; default tengah kanvas
+  const zoomBy = (factor: number, px?: number, py?: number) => {
+    const r = ref.current!.getBoundingClientRect();
+    const s = useEditor.getState();
+    setView(zoomAt(s, s.zoom * factor, px ?? r.width / 2, py ?? r.height / 2));
+  };
+  const resetZoom = () => {
+    const r = ref.current!.getBoundingClientRect();
+    const s = useEditor.getState();
+    setView(zoomAt(s, 1, r.width / 2, r.height / 2));
+  };
+  const fit = () => {
+    const r = ref.current!.getBoundingClientRect();
+    setView(fitView(useEditor.getState().workflow.nodes, r.width, r.height));
   };
 
   function onPointerDown(e: React.PointerEvent) {
@@ -101,6 +119,39 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     setWireMenu({ edge, ...toWorld(e) });
   }
 
+  // Scroll = geser kanvas; Ctrl/⌘ + scroll (atau pinch trackpad) = zoom di posisi kursor.
+  // Listener dipasang manual karena perlu passive: false untuk preventDefault.
+  useEffect(() => {
+    const el = ref.current!;
+    const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest("[data-no-canvas-wheel]")) return;
+      e.preventDefault();
+      const s = useEditor.getState();
+      if (e.ctrlKey || e.metaKey) {
+        const r = el.getBoundingClientRect();
+        setView(zoomAt(s, s.zoom * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top));
+      } else {
+        setPan({ x: s.pan.x - e.deltaX, y: s.pan.y - e.deltaY });
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [setView, setPan]);
+
+  // Ctrl/⌘ + / − / 0 untuk zoom (menggantikan zoom halaman browser)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === "=" || e.key === "+") zoomBy(1.2);
+      else if (e.key === "-") zoomBy(1 / 1.2);
+      else if (e.key === "0") resetZoom();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
   // Delete / Backspace: hapus garis yang menunya terbuka, atau kartu terpilih (kecuali sedang mengetik).
   // Escape menutup menu garis.
   useEffect(() => {
@@ -125,19 +176,22 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     <main
       ref={ref}
       className={cn("canvas-grid relative col-start-2 row-start-1 overflow-hidden max-[900px]:col-start-1 max-[900px]:row-start-auto", panning ? "cursor-grabbing" : "cursor-grab")}
+      // titik latar ikut bergeser dan membesar/mengecil
+      style={{ backgroundSize: `${22 * zoom}px ${22 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
-      <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
+      <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
         <Wires pending={pending} selected={wireMenu?.edge ?? null} onSelect={onSelectWire} />
         {nodes.map((n) => (
           <NodeCard key={n.id} node={n} selected={n.id === selectedId} status={status[n.id]} />
         ))}
-        {wireMenu && <WireMenu {...wireMenu} onClose={() => setWireMenu(null)} />}
       </div>
+      {wireMenu && <WireMenu edge={wireMenu.edge} x={wireMenu.x * zoom + pan.x} y={wireMenu.y * zoom + pan.y} onClose={() => setWireMenu(null)} />}
+      <ZoomControls onZoom={(f) => zoomBy(f)} onReset={resetZoom} onFit={fit} />
       {nodes.length === 0 && <div className="pointer-events-none absolute inset-0 grid place-items-center text-muted">Seret kartu dari kiri ke sini</div>}
       {overlay}
     </main>

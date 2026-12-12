@@ -29,6 +29,8 @@ npm start            # atau: npm start -- -p 4000
 
 Perintah lain: `npm run lint` (ESLint) dan `npm run typecheck` (TypeScript).
 
+**Kanvas:** seret latar atau scroll untuk menggeser; Ctrl/⌘ + scroll (atau pinch di trackpad) untuk zoom di posisi kursor; tombol − / % / + dan **Paskan** di pojok kanan bawah; Ctrl/⌘ + `+`, `−`, `0` untuk zoom lewat keyboard (25%–200%).
+
 **Bantuan di aplikasi:** tombol **Panduan** di toolbar berisi langkah awal, penjelasan setiap kartu, variabel, arti warna kartu, dan pintasan. Pengguna baru juga melihat kotak “Cara mulai” di kanvas. Setiap kartu punya kotak “Cara pakai” di panel kanan. Teks bantuan per kartu ada di `help` pada `src/components/nodes/<kartu>/meta.ts`.
 
 QA Flow **tidak cocok di-deploy ke Vercel / serverless**, karena run Playwright butuh browser sungguhan dan bisa berjalan lama. Jalankan di laptop atau server sendiri dengan `next start`.
