@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/stores/editor";
-import type { NodeType } from "@/shared/types";
+import type { Edge, NodeType } from "@/shared/types";
 import { cn } from "@/lib/utils";
 import { NodeCard } from "./NodeCard";
 import { DRAG_TYPE } from "./Palette";
+import { WireMenu } from "./WireMenu";
 import { Wires } from "./Wires";
 import { snap } from "./geometry";
 
@@ -19,12 +20,13 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   const drag = useRef<Drag | null>(null);
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
   const [panning, setPanning] = useState(false);
+  const [wireMenu, setWireMenu] = useState<{ edge: Edge; x: number; y: number } | null>(null);
 
   const { nodes } = useEditor((s) => s.workflow);
   const pan = useEditor((s) => s.pan);
   const selectedId = useEditor((s) => s.selectedId);
   const status = useEditor((s) => s.status);
-  const { addNode, moveNode, commitMove, select, setPan, connect, removeNode } = useEditor.getState();
+  const { addNode, moveNode, commitMove, select, setPan, connect, removeNode, disconnect } = useEditor.getState();
 
   // posisi pointer dalam koordinat kanvas (setelah digeser)
   const toWorld = (e: { clientX: number; clientY: number }) => {
@@ -37,6 +39,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     const target = e.target as HTMLElement;
     const nodeEl = target.closest<HTMLElement>("[data-node]");
     const id = nodeEl?.dataset.node;
+    setWireMenu(null);
     ref.current!.setPointerCapture(e.pointerId);
 
     if (id && target.dataset.port === "out") {
@@ -93,16 +96,30 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     addNode(type, { x: snap(w.x - 110), y: snap(w.y - 25) });
   }
 
-  // tombol Delete / Backspace menghapus kartu terpilih (kecuali sedang mengetik)
+  function onSelectWire(edge: Edge, e: React.PointerEvent) {
+    select(null);
+    setWireMenu({ edge, ...toWorld(e) });
+  }
+
+  // Delete / Backspace: hapus garis yang menunya terbuka, atau kartu terpilih (kecuali sedang mengetik).
+  // Escape menutup menu garis.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setWireMenu(null);
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
       const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement)?.tagName);
+      if (typing) return;
+      if (wireMenu) {
+        disconnect(wireMenu.edge);
+        setWireMenu(null);
+        return;
+      }
       const id = useEditor.getState().selectedId;
-      if ((e.key === "Delete" || e.key === "Backspace") && id && !typing) removeNode(id);
+      if (id) removeNode(id);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [removeNode]);
+  }, [removeNode, disconnect, wireMenu]);
 
   return (
     <main
@@ -115,10 +132,11 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       onDrop={onDrop}
     >
       <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}>
-        <Wires pending={pending} />
+        <Wires pending={pending} selected={wireMenu?.edge ?? null} onSelect={onSelectWire} />
         {nodes.map((n) => (
           <NodeCard key={n.id} node={n} selected={n.id === selectedId} status={status[n.id]} />
         ))}
+        {wireMenu && <WireMenu {...wireMenu} onClose={() => setWireMenu(null)} />}
       </div>
       {nodes.length === 0 && <div className="pointer-events-none absolute inset-0 grid place-items-center text-muted">Seret kartu dari kiri ke sini</div>}
       {overlay}

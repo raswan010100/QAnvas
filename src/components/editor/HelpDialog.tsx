@@ -21,7 +21,7 @@ const STATUS: [string, string][] = [
 const SHORTCUTS: [string, string][] = [
   ["Geser kanvas", "seret area kosong"],
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
-  ["Hapus sambungan", "klik kabelnya"],
+  ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],
   ["Simpan", "otomatis setiap ada perubahan"],
 ];
 

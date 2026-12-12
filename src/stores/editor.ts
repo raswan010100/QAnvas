@@ -131,7 +131,7 @@ export const useEditor = create<EditorState>((set, get) => {
       change((wf) => ({ ...wf, edges: [...wf.edges, { from, to }] }));
     },
 
-    disconnect: (edge) => change((wf) => ({ ...wf, edges: wf.edges.filter((e) => e !== edge) })),
+    disconnect: (edge) => change((wf) => ({ ...wf, edges: wf.edges.filter((e) => !(e.from === edge.from && e.to === edge.to)) })),
 
     replaceGraph: (graph) => {
       change((wf) => ({ ...wf, ...graph }));

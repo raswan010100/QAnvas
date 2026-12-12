@@ -4,12 +4,20 @@ import { cn } from "@/lib/utils";
 import type { Edge } from "@/shared/types";
 import { NODE_WIDTH, PORT_Y, wirePath } from "./geometry";
 
-/** Kabel antar kartu. Klik kabel untuk menghapus sambungan. */
-export function Wires({ pending }: { pending: { from: string; x: number; y: number } | null }) {
+const sameEdge = (a: Edge | null, b: Edge) => !!a && a.from === b.from && a.to === b.to;
+
+/**
+ * Kabel antar kartu. Klik kabel memanggil onSelect (Canvas lalu menampilkan menu "Hapus garis").
+ * Setiap kabel punya garis transparan yang lebih tebal supaya mudah diklik.
+ */
+export function Wires({ pending, selected, onSelect }: {
+  pending: { from: string; x: number; y: number } | null;
+  selected: Edge | null;
+  onSelect: (edge: Edge, e: React.PointerEvent) => void;
+}) {
   const nodes = useEditor((s) => s.workflow.nodes);
   const edges = useEditor((s) => s.workflow.edges);
   const status = useEditor((s) => s.status);
-  const disconnect = useEditor((s) => s.disconnect);
 
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const out = (id: string) => {
@@ -20,27 +28,42 @@ export function Wires({ pending }: { pending: { from: string; x: number; y: numb
     const n = byId.get(id)!;
     return { x: n.position.x, y: n.position.y + PORT_Y };
   };
-  const visible = edges.filter((e) => byId.has(e.from) && byId.has(e.to));
 
   return (
     <svg className="pointer-events-none absolute left-0 top-0 h-[4000px] w-[6000px] overflow-visible">
-      {visible.map((e: Edge) => {
-        const live = status[e.to] === "running";
-        return (
-          <path
-            key={`${e.from}-${e.to}`}
-            d={wirePath(out(e.from), inn(e.to))}
-            onPointerDown={(ev) => {
-              ev.stopPropagation();
-              disconnect(e);
-            }}
-            className={cn(
-              "pointer-events-[stroke] cursor-pointer fill-none hover:stroke-danger hover:[stroke-width:4]",
-              live ? "stroke-accent [stroke-width:3.5]" : "stroke-muted [stroke-width:2.5]",
-            )}
-          />
-        );
-      })}
+      {edges
+        .filter((e) => byId.has(e.from) && byId.has(e.to))
+        .map((e) => {
+          const d = wirePath(out(e.from), inn(e.to));
+          const isSelected = sameEdge(selected, e);
+          const live = status[e.to] === "running";
+          return (
+            <g key={`${e.from}-${e.to}`} className="group">
+              <path
+                d={d}
+                className={cn(
+                  "fill-none",
+                  isSelected ? "stroke-danger [stroke-width:3.5]" : live ? "stroke-accent [stroke-width:3.5]" : "stroke-muted [stroke-width:2.5]",
+                  !isSelected && "group-hover:stroke-danger group-hover:[stroke-width:3.5]",
+                )}
+              />
+              {/* area klik yang lebar, tidak terlihat */}
+              <path
+                d={d}
+                data-wire
+                onPointerDown={(ev) => {
+                  ev.stopPropagation();
+                  onSelect(e, ev);
+                }}
+                className="cursor-pointer fill-none stroke-transparent [stroke-width:16]"
+                // svg induknya pointer-events:none; garis ini tetap bisa diklik pada area stroke-nya
+                style={{ pointerEvents: "stroke" }}
+              >
+                <title>Klik untuk membuka menu garis</title>
+              </path>
+            </g>
+          );
+        })}
       {pending && byId.has(pending.from) && (
         <path d={wirePath(out(pending.from), pending)} className="fill-none" style={{ stroke: "var(--accent)", strokeWidth: 2.5, strokeDasharray: "6 5" }} />
       )}
