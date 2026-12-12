@@ -39,7 +39,7 @@
             "sql": "SELECT no_rekening, nama, cabang, saldo FROM nasabah WHERE status = 'AKTIF' ORDER BY id",
             "check": "rowsEq",
             "column": "",
-            "expect": "8",
+            "expect": "81",
             "saveVar": "nasabah_pg",
             "saveMode": "table",
             "saveColumn": ""

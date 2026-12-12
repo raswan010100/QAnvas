@@ -11,5 +11,6 @@ FLUSH PRIVILEGES;
 
 USE qa_test;
 SOURCE test-db/data.sql;
+SOURCE test-db/data-tambahan.sql;
 
 SELECT count(*) AS jumlah_nasabah FROM nasabah;

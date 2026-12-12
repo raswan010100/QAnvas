@@ -5,6 +5,7 @@ Folder ini menyiapkan database **PostgreSQL** dan **MySQL** di Mac untuk mencoba
 | File | Isi |
 |---|---|
 | `data.sql` | tabel `nasabah` (10 baris) dan `transaksi` (6 baris), SQL standar untuk kedua database |
+| `data-tambahan.sql` | 100 nasabah tambahan (id 11–110), termasuk data tepi: email kosong, nama dengan apostrof, saldo 0 |
 | `setup-postgres.sql` | membuat user `qa_tester`, database `qa_test`, lalu mengisi datanya |
 | `setup-mysql.sql` | sama, untuk MySQL / MariaDB |
 | `contoh-workflow.json` | workflow siap Import: baca kedua DB → bandingkan → buat file dari data DB |
@@ -25,7 +26,7 @@ psql --version
 psql -d postgres -f test-db/setup-postgres.sql
 ```
 
-Baris terakhir menampilkan `jumlah_nasabah = 10` kalau berhasil.
+Baris terakhir menampilkan `jumlah_nasabah = 110` kalau berhasil.
 
 ## 2. MySQL
 
@@ -38,6 +39,17 @@ mysql -u root < test-db/setup-mysql.sql
 ```
 
 Instalasi Homebrew membuat user `root` tanpa password, jadi perintah di atas langsung jalan. Kalau `root` Anda sudah diberi password, pakai `mysql -u root -p < test-db/setup-mysql.sql`.
+
+## Menambah 100 data ke database yang sudah ada
+
+Skrip setup sudah otomatis memuat `data-tambahan.sql`. Kalau database sudah terlanjur dibuat dengan 10 data saja, jalankan:
+
+```bash
+psql -d qa_test -U qa_tester -f test-db/data-tambahan.sql                 # PostgreSQL
+mysql -u qa_tester -pqa_rahasia qa_test < test-db/data-tambahan.sql      # MySQL
+```
+
+Isi data setelahnya: 110 nasabah (81 AKTIF, 26 NONAKTIF, 3 BLOKIR), 28 di cabang JKT, 7 tanpa email, 15 bersaldo 0.
 
 ## 3. Isian kartu Database di QA Flow
 

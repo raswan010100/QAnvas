@@ -12,5 +12,6 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'qa_test') \gexec
 -- pindah ke database qa_test sebagai qa_tester, supaya tabel dimiliki user itu
 \connect qa_test qa_tester
 \i test-db/data.sql
+\i test-db/data-tambahan.sql
 
 SELECT count(*) AS jumlah_nasabah FROM nasabah;
