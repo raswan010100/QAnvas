@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { parseDelimited } from '../datagen.js';
-import { toNumber, toText } from '../vars.js';
+import { jsonGet, toNumber, toText } from '../vars.js';
 import { READ_MODES } from '@/shared/constants';
 
 const letters = (n) => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -79,15 +79,6 @@ function rowIndex(t, ref) {
 }
 const num = (v) => (typeof v === 'number' ? v : toNumber(v));
 
-function jsonPath(obj, p) {
-  let v = obj;
-  for (const k of String(p || '').replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) {
-    if (v === null || v === undefined || !(k in Object(v))) throw new Error(`path JSON "${p}" tidak ditemukan (berhenti di "${k}")`);
-    v = v[k];
-  }
-  return v;
-}
-
 function extract(x, f, file, size) {
   const needTable = () => {
     if (!f.table) throw new Error(`mode "${READ_MODES[x.mode]}" hanya untuk CSV/TSV/XLSX`);
@@ -155,7 +146,7 @@ function extract(x, f, file, size) {
       return f.text.toLowerCase().includes(String(x.text || '').toLowerCase());
     case 'json':
       if (f.json === undefined) throw new Error('mode "Path JSON" hanya untuk file .json');
-      return jsonPath(f.json, x.jsonPath);
+      return jsonGet(f.json, x.jsonPath);
     case 'text':
       return f.text;
     case 'name':

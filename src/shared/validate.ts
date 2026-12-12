@@ -1,7 +1,7 @@
 // Validasi isi kartu. Satu-satunya sumber aturan: dipakai UI (tanda ⚠) dan server (sebelum run).
 import {
   CHECKS, CHECK_NEEDS_VALUE, CHECK_NUMERIC, DB_TYPES, NEEDS_VALUE, NEEDS_VAR, NEEDS_XPATH,
-  NO_RIGHT, OPS, READ_MODES, ACTIONS,
+  NO_RIGHT, OPS, READ_MODES, ACTIONS, HTTP_METHODS, API_SAVE_SOURCES, JOB_SAVE_SOURCES,
 } from "./constants";
 import { parsePattern } from "./pattern";
 import { isReadOnlySql } from "./sql";
@@ -137,6 +137,58 @@ const rules: Rules = {
       if (blank(c.left)) return;
       if (!(c.op in OPS)) p.push(`operator kondisi ${i + 1} tidak dikenal`);
       else if (!NO_RIGHT.includes(c.op) && String(c.right ?? "") === "") p.push(`nilai kanan kondisi ${i + 1} kosong`);
+    });
+    return p;
+  },
+
+  api(d) {
+    const p: string[] = [];
+    if (!HTTP_METHODS.includes(d.method)) p.push("method tidak dikenal");
+    if (blank(d.url)) p.push("URL kosong");
+    else if (!/^https?:\/\//i.test(d.url) && !hasVar(d.url)) p.push("URL harus diawali http:// atau https://");
+    if (d.bodyType === "json" && !blank(d.body) && !hasVar(d.body)) {
+      try {
+        JSON.parse(d.body);
+      } catch {
+        p.push("body JSON tidak valid");
+      }
+    }
+    if (d.authType === "basic" && blank(d.username)) p.push("username Basic auth kosong");
+    if (d.authType === "bearer" && blank(d.token)) p.push("token Bearer kosong");
+    const t = Number(d.timeoutSec);
+    if (!blank(d.timeoutSec) && !(t > 0 && t <= 600)) p.push("timeout harus 1–600 detik");
+    (d.saves || []).forEach((s, i) => {
+      const n = `simpan ${i + 1}`;
+      if (badVar(s.var)) p.push(varMsg(s.var, n));
+      if (!(s.source in API_SAVE_SOURCES)) p.push(`sumber ${n} tidak dikenal`);
+      if ((s.source === "json" || s.source === "header") && blank(s.path)) p.push(`${n}: ${s.source === "json" ? "path JSON" : "nama header"} kosong`);
+    });
+    return p;
+  },
+
+  job(d) {
+    const p: string[] = [];
+    if (blank(d.host)) p.push("host kosong");
+    if (blank(d.username)) p.push("username kosong");
+    if (d.authType === "key" ? blank(d.keyPath) : blank(d.password)) p.push(d.authType === "key" ? "path private key kosong" : "password kosong");
+    if (blank(d.command)) p.push("perintah kosong");
+    const t = Number(d.timeoutSec);
+    if (!blank(d.timeoutSec) && !(t > 0 && t <= 86400)) p.push("timeout harus 1–86400 detik");
+    if (!blank(d.expectExit) && !/^\d+$/.test(String(d.expectExit))) p.push("exit code yang diharapkan harus angka");
+    (d.saves || []).forEach((s, i) => {
+      const n = `simpan ${i + 1}`;
+      if (badVar(s.var)) p.push(varMsg(s.var, n));
+      if (!(s.source in JOB_SAVE_SOURCES)) p.push(`sumber ${n} tidak dikenal`);
+      if (s.source === "regex") {
+        if (blank(s.pattern)) p.push(`${n}: pola regex kosong`);
+        else {
+          try {
+            new RegExp(String(s.pattern));
+          } catch {
+            p.push(`${n}: pola regex tidak valid`);
+          }
+        }
+      }
     });
     return p;
   },

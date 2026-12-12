@@ -69,6 +69,16 @@ export function preview(v, max = 120) {
 }
 export const typeOf = (v) => (isTable(v) ? 'tabel' : Array.isArray(v) ? 'daftar' : v === null ? 'kosong' : typeof v === 'number' ? 'angka' : typeof v === 'boolean' ? 'boolean' : typeof v === 'object' ? 'objek' : 'teks');
 
+/** Ambil nilai dari objek JSON lewat path seperti "data.items[0].total". */
+export function jsonGet(obj, p) {
+  let v = obj;
+  for (const k of String(p || '').replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)) {
+    if (v === null || v === undefined || !(k in Object(v))) throw new Error(`path JSON "${p}" tidak ditemukan (berhenti di "${k}")`);
+    v = v[k];
+  }
+  return v;
+}
+
 // ---------- angka ----------
 /**
  * Ambil angka dari teks seperti "Rp 1.250.000", "1,234.56", "12.500", "-3,5 %".

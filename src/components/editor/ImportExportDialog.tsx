@@ -4,13 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { useEditor } from "@/stores/editor";
+import { SECRET_FIELDS } from "@/shared/constants";
 import type { Workflow } from "@/shared/types";
 
 export type DialogMode = "export" | "import" | null;
 
-/** Workflow sebagai JSON tanpa password. */
+/** Workflow sebagai JSON tanpa rahasia (password, token, passphrase). */
 function exportJson(wf: Workflow) {
-  const nodes = wf.nodes.map((n) => ("password" in n.data ? { ...n, data: { ...n.data, password: "" } } : n));
+  const nodes = wf.nodes.map((n) => {
+    const data: Record<string, unknown> = { ...n.data };
+    for (const k of SECRET_FIELDS) if (k in data) data[k] = "";
+    return { ...n, data };
+  });
   return JSON.stringify({ name: wf.name, nodes, edges: wf.edges }, null, 2);
 }
 
@@ -55,7 +60,7 @@ export function ImportExportDialog({ mode, onClose }: { mode: DialogMode; onClos
     <Dialog
       open={mode !== null}
       onClose={close}
-      title={mode === "export" ? "Export workflow (JSON, tanpa password)" : "Import, tempel JSON (menggantikan isi workflow ini)"}
+      title={mode === "export" ? "Export workflow (JSON, tanpa password/token)" : "Import, tempel JSON (menggantikan isi workflow ini)"}
       footer={
         <>
           {mode === "export" ? <Button onClick={copy}>{copied ? "Tersalin ✓" : "Salin"}</Button> : <Button variant="primary" onClick={load}>Muat ke workflow ini</Button>}

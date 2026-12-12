@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { SECRET_FIELDS } from '@/shared/constants';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const dirs = {
@@ -46,25 +47,28 @@ export async function getWorkflow(id) {
   }
 }
 
-/** Versi untuk dikirim ke browser: password diganti MASK. */
+/** Versi untuk dikirim ke browser: setiap field rahasia (password, token, …) diganti MASK. */
 export function toPublic(wf) {
   return {
     ...wf,
-    nodes: wf.nodes.map((n) =>
-      n.data && 'password' in n.data ? { ...n, data: { ...n.data, password: n.data.password ? MASK : '' } } : n
-    ),
+    nodes: wf.nodes.map((n) => {
+      if (!n.data) return n;
+      const data = { ...n.data };
+      for (const k of SECRET_FIELDS) if (k in data) data[k] = data[k] ? MASK : '';
+      return { ...n, data };
+    }),
   };
 }
 
-/** Simpan workflow. Password diisi langsung di kartu; MASK berarti pertahankan password lama. */
+/** Simpan workflow. Rahasia diisi langsung di kartu; MASK berarti pertahankan nilai lama. */
 export async function saveWorkflow(id, input) {
   await ready();
   const prev = await getWorkflow(id);
   const prevNodes = new Map((prev?.nodes || []).map((n) => [n.id, n]));
   const nodes = (input.nodes || []).map((n) => {
     const data = { ...(n.data || {}) };
-    if ('password' in data) {
-      if (data.password === MASK) data.password = prevNodes.get(n.id)?.data?.password || '';
+    for (const k of SECRET_FIELDS) {
+      if (data[k] === MASK) data[k] = prevNodes.get(n.id)?.data?.[k] || '';
     }
     return { id: String(n.id), type: n.type, position: n.position || { x: 0, y: 0 }, data };
   });

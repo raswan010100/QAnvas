@@ -26,6 +26,7 @@
     "playwright": "^1.66.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "ssh2": "^1.17.0",
     "ssh2-sftp-client": "^13.0.1",
     "tailwind-merge": "^3.7.3",
     "unpdf": "^3.0.0",

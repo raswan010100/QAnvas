@@ -8,7 +8,9 @@ export type NodeType =
   | "database"
   | "scenario"
   | "readfile"
-  | "verify";
+  | "verify"
+  | "api"
+  | "job";
 
 export type Protocol = "sftp" | "ftp" | "ftps" | "http";
 export type Destination = "run" | "folder";
@@ -170,6 +172,56 @@ export interface VerifyData {
   conditions: VerifyCondition[];
 }
 
+export interface KeyValue {
+  key: string;
+  value: string;
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+export interface ApiSave {
+  var: string;
+  source: "status" | "json" | "header" | "body" | "time";
+  /** path JSON (data.items[0].id) atau nama header */
+  path?: string;
+}
+export interface ApiData {
+  name: string;
+  method: HttpMethod;
+  url: string;
+  headers: KeyValue[];
+  bodyType: "none" | "json" | "form" | "text";
+  body: string;
+  form: KeyValue[];
+  authType: "none" | "basic" | "bearer";
+  username: string;
+  password: string;
+  token: string;
+  timeoutSec: number | string;
+  failOnHttpError: boolean;
+  saves: ApiSave[];
+}
+
+export interface JobSave {
+  var: string;
+  source: "stdout" | "stderr" | "exit" | "regex";
+  pattern?: string;
+}
+export interface JobData {
+  name: string;
+  host: string;
+  port: number | "";
+  username: string;
+  authType: "password" | "key";
+  password: string;
+  keyPath: string;
+  passphrase: string;
+  command: string;
+  cwd: string;
+  timeoutSec: number | string;
+  expectExit: number | string;
+  saves: JobSave[];
+}
+
 export interface NodeDataMap {
   start: StartData;
   upload: UploadData;
@@ -179,6 +231,8 @@ export interface NodeDataMap {
   scenario: ScenarioData;
   readfile: ReadFileData;
   verify: VerifyData;
+  api: ApiData;
+  job: JobData;
 }
 
 export interface WorkflowNode<T extends NodeType = NodeType> {

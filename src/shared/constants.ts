@@ -163,3 +163,26 @@ export const NO_RIGHT = [
   "isBold", "isItalic", "isStrike", "isUnderline", "allUnique", "sortedAsc", "sortedDesc",
 ];
 export const NUMERIC_OPS = ["gt", "gte", "lt", "lte", "between"];
+
+// ---------- Hit API ----------
+export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"] as const;
+export const BODY_TYPES = { none: "Tanpa body", json: "JSON", form: "Form (x-www-form-urlencoded)", text: "Teks biasa" } as const;
+export const AUTH_TYPES = { none: "Tanpa auth", basic: "Basic (username + password)", bearer: "Bearer token" } as const;
+export const API_SAVE_SOURCES = {
+  json: "Nilai JSON (path)",
+  status: "Status code",
+  header: "Header respons",
+  body: "Seluruh isi respons",
+  time: "Waktu respons (ms)",
+} as const;
+
+// ---------- Hit Job (SSH) ----------
+export const JOB_SAVE_SOURCES = {
+  stdout: "Output (stdout)",
+  regex: "Bagian output (regex)",
+  exit: "Exit code",
+  stderr: "Pesan error (stderr)",
+} as const;
+
+/** Field rahasia: disimpan di server, ke browser hanya dikirim ******** */
+export const SECRET_FIELDS = ["password", "token", "passphrase"];

@@ -105,6 +105,8 @@ Kartu bisa menyimpan nilai ke **variabel**, lalu nilai itu dipakai di kartu mana
 | Skenario | aksi **Ambil nilai**, **Ambil gaya tulisan**, **Ambil tabel**, dan **Klik & download** (opsional: nama file) |
 | Database | kolom **Simpan hasil ke variabel** di setiap query |
 | Baca File | setiap baris **Ambil nilai** |
+| Hit API | daftar **Simpan nilai** (nilai JSON, status, header, isi, waktu respons) |
+| Hit Job | daftar **Simpan nilai** (output, bagian output lewat regex, exit code, stderr) |
 
 - Jenis nilai: teks, angka, ya/tidak, daftar, tabel, dan gaya tulisan.
 - Bagian di dalam nilai bisa diambil dengan titik: `{{gaya_err.color}}`, `{{daftar_inv[0]}}`, `{{tabel_ui.length}}`.
@@ -245,6 +247,26 @@ Log setiap kondisi menunjukkan nilai sebenarnya, misalnya `✕ {{total_ui}} sama
 2. Baca File: SUM kolom `nominal` → `total_file`
 3. Verify: `{{total_ui}}` sama dengan `{{total_file}}` (ambil angka saja)
 
+### Hit API
+
+Mengirim request HTTP lalu menyimpan bagian respons ke variabel. Pengecekan hasilnya dilakukan di kartu Verify.
+
+- **Request:** method (GET, POST, PUT, PATCH, DELETE, HEAD), URL, header, dan body (JSON, form `x-www-form-urlencoded`, atau teks). `{{variabel}}` bisa dipakai di URL, header, dan body.
+- **Autentikasi:** Basic (username + password) atau Bearer token. Token disimpan seperti password: tidak pernah dikirim ke browser dan tidak ikut di Export.
+- **Respons:** timeout (bawaan 30 detik). Kalau status 400 ke atas, run berhenti; ini bisa dimatikan supaya status error bisa dicek di Verify.
+- **Simpan nilai:** nilai JSON lewat path (`data.items[0].id`), status code, header respons, seluruh isi respons, atau waktu respons dalam ms.
+
+Contoh: Login (POST) → simpan `token` → Ambil data (Bearer `{{token}}`) → simpan `data.status` ke `status_order` → Verify `{{status_order}}` sama dengan `PAID`.
+
+### Hit Job (SSH)
+
+Menjalankan perintah atau job di server lewat SSH.
+
+- **Server:** host, port (bawaan 22), username, lalu login dengan password atau private key. Private key berupa path file di komputer yang menjalankan QA Flow (misal `~/.ssh/id_rsa`), dengan passphrase opsional.
+- **Perintah:** boleh beberapa baris (dijalankan seperti script shell) dan boleh memakai `{{variabel}}`. Folder kerja opsional.
+- **Hasil:** output tampil langsung di log selama job berjalan (200 baris pertama; stderr berwarna kuning). Job dianggap berhasil kalau exit code sama dengan yang diisi (bawaan 0), dan dihentikan kalau melewati timeout.
+- **Simpan nilai:** seluruh output, bagian output lewat regex (misal `Diproses: (\d+) data`), exit code, atau stderr.
+
 ### Skenario
 
 URL awal, lalu daftar langkah:
@@ -268,9 +290,9 @@ Setiap langkah menunggu elemen siap sampai `STEP_TIMEOUT_MS` (bawaan 15 detik).
 
 ## Keamanan
 
-- Password server diisi langsung di kartu Upload File dan disimpan apa adanya di `data/workflows/*.json`. Folder `data/` sudah masuk `.gitignore`; jangan dibagikan atau di-commit.
-- API tidak pernah mengirim password ke browser; yang dikirim hanya `********`. Untuk mengganti password, ketik ulang di kartu.
-- Export JSON tidak menyertakan password.
+- Password, token (Hit API), dan passphrase (Hit Job) diisi langsung di kartu dan disimpan apa adanya di `data/workflows/*.json`. Folder `data/` sudah masuk `.gitignore`; jangan dibagikan atau di-commit.
+- API tidak pernah mengirim password, token, atau passphrase ke browser; yang dikirim hanya `********`. Untuk menggantinya, ketik ulang di kartu.
+- Export JSON tidak menyertakan password, token, atau passphrase. Header yang Anda isi sendiri (misal `Authorization`) tetap ikut, jadi untuk token lebih aman memakai pilihan Autentikasi.
 - Teks pada langkah **Isi teks** (misalnya password login aplikasi yang diuji) disimpan apa adanya di file workflow.
 - Aplikasi ini **belum punya login**. Jalankan hanya di komputer sendiri atau jaringan internal. Jangan dibuka ke internet sebelum ditambah autentikasi.
 

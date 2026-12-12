@@ -9,6 +9,8 @@ import { databaseMeta } from "./database/meta";
 import { readfileMeta } from "./readfile/meta";
 import { verifyMeta } from "./verify/meta";
 import { scenarioMeta } from "./scenario/meta";
+import { apiMeta } from "./api/meta";
+import { jobMeta } from "./job/meta";
 
 export const NODE_METAS: { [T in NodeType]: NodeMeta<T> } = {
   start: startMeta,
@@ -19,6 +21,8 @@ export const NODE_METAS: { [T in NodeType]: NodeMeta<T> } = {
   readfile: readfileMeta,
   verify: verifyMeta,
   scenario: scenarioMeta,
+  api: apiMeta,
+  job: jobMeta,
 };
 
 export const nodeDefaults = <T extends NodeType>(type: T) => NODE_METAS[type].defaults();

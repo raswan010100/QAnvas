@@ -1,0 +1,29 @@
+// Daftar pasangan nama–nilai (header, field form, …) dengan tombol tambah dan hapus.
+import { X } from "lucide-react";
+import type { KeyValue } from "@/shared/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export function KeyValueList({ items, onChange, keyPlaceholder, valuePlaceholder, addLabel }: {
+  items: KeyValue[];
+  onChange: (items: KeyValue[]) => void;
+  keyPlaceholder: string;
+  valuePlaceholder: string;
+  addLabel: string;
+}) {
+  const set = (i: number, patch: Partial<KeyValue>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  return (
+    <div className="mb-3 space-y-1.5">
+      {items.map((it, i) => (
+        <div key={i} className="flex gap-1.5">
+          <Input mono className="w-[42%]" value={it.key} placeholder={keyPlaceholder} aria-label={keyPlaceholder} onChange={(e) => set(i, { key: e.target.value })} />
+          <Input mono value={it.value} placeholder={valuePlaceholder} aria-label={valuePlaceholder} onChange={(e) => set(i, { value: e.target.value })} />
+          <Button size="icon" variant="danger" className="h-9 w-9 flex-none" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Hapus baris">
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      ))}
+      <Button size="sm" onClick={() => onChange([...items, { key: "", value: "" }])}>{addLabel}</Button>
+    </div>
+  );
+}

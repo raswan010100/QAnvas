@@ -12,9 +12,11 @@ import generate from './nodes/generate.js';
 import database from './nodes/database.js';
 import readfile from './nodes/readfile.js';
 import verify from './nodes/verify.js';
+import api from './nodes/api.js';
+import job from './nodes/job.js';
 import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf } from './vars.js';
 
-const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify };
+const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job };
 // kartu ini menyisipkan {{variabel}} sendiri per langkah/query/kondisi (karena variabel bisa dibuat di tengah kartu)
 const LAZY = new Set(['scenario', 'database', 'verify']);
 // runId -> run, disimpan di globalThis supaya tetap satu walau modul dimuat ulang (hot reload / beberapa route)
