@@ -11,6 +11,10 @@ export interface LogEntry {
 export interface RunVar {
   type: string;
   preview: string;
+  /** khusus daftar/tabel: nama kolom, jumlah baris, dan beberapa baris pertama */
+  columns?: string[];
+  count?: number;
+  sample?: unknown[][];
 }
 export type SaveState = "idle" | "saving" | "saved" | "error";
 

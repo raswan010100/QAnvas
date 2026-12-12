@@ -72,6 +72,11 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         </p>
         <pre className="mt-2 overflow-auto rounded-lg bg-canvas p-2.5 font-mono text-xs">{"{{total_ui}}  sama dengan  {{total_file}}"}</pre>
         <p className="mt-2 text-muted">Setelah run, nama variabel muncul sebagai tombol di panel kartu. Klik tombol itu untuk menyisipkannya ke kolom yang sedang aktif.</p>
+        <p className="mt-2">
+          Hasil query banyak baris bisa dijadikan isi <b>Generate File</b>: simpan ke variabel dengan pilihan “Seluruh tabel”, lalu di Generate File pakai
+          jenis kolom “Dari variabel” (atau tombol “Petakan dari variabel…”) dan pilih kolom yang diambil. Di Pola, tulis{" "}
+          <code className="rounded bg-canvas px-1 font-mono">{"{nasabah.no_rekening}"}</code> untuk mengambil nilai di baris yang sama.
+        </p>
 
         <Heading>Warna kartu saat run</Heading>
         <ul className="space-y-1.5">

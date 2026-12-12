@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { PATTERN_TOKENS, parsePattern, samplePattern } from "@/shared/pattern";
 import { Input } from "@/components/ui/input";
+import { useTableVars } from "./vars";
 
 /**
  * Isian kolom jenis Pola: input + contoh hasil langsung + tabel penjelasan token.
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
  */
 export function PatternField({ value, columns, onChange }: { value: string; columns: string[]; onChange: (v: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const tables = useTableVars();
   const [seed, setSeed] = useState(0); // naikkan untuk mengacak ulang contoh
   // daftar kolom dijadikan teks supaya contoh tidak berubah setiap kali form dirender ulang
   const columnsKey = columns.join("\u0000");
@@ -86,6 +88,23 @@ export function PatternField({ value, columns, onChange }: { value: string; colu
         <div className="border-t border-line bg-panel px-2.5 py-1.5 text-muted">
           N = jumlah karakter (1–100). Contoh gabungan: <code className="font-mono text-ink">{"L{urut:5}{alnum:13}"}</code>
         </div>
+        {tables.length > 0 && (
+          <div className="border-t border-line px-2.5 py-1.5">
+            <div className="mb-1 text-muted">Kolom dari variabel run terakhir (klik untuk menyisipkan):</div>
+            {tables.map((t) => (
+              <div key={t.name} className="mb-1 flex flex-wrap gap-1">
+                {t.columns.slice(0, 40).map((c) => {
+                  const token = `{${t.name}.${c}}`;
+                  return (
+                    <button key={c} type="button" onClick={() => insert(token)} className="rounded bg-accent/10 px-1 font-mono text-accent hover:bg-accent/20" title={`Sisipkan ${token}`}>
+                      {token}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

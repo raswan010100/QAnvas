@@ -45,6 +45,13 @@ export const COLUMN_KINDS = {
   number: "Angka acak",
   date: "Tanggal acak",
   list: "Pilih dari daftar",
+  var: "Dari variabel",
+} as const;
+
+export const WHEN_SHORT = {
+  blank: "Kosongkan sisanya",
+  repeat: "Ulang dari baris pertama",
+  fail: "Gagalkan kartu",
 } as const;
 
 export const FAKE_TYPES = {

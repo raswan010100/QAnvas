@@ -1,5 +1,5 @@
-import { COLUMN_KINDS, CSV_DELIMITERS } from "@/shared/constants";
-import type { ColumnKind } from "@/shared/types";
+import { COLUMN_KINDS, CSV_DELIMITERS, WHEN_SHORT } from "@/shared/constants";
+import type { ColumnKind, GenerateData, WhenShort } from "@/shared/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Hint, Row, Section } from "@/components/ui/field";
@@ -13,11 +13,27 @@ import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { ColumnFields } from "./ColumnFields";
 import { DataPreview } from "./DataPreview";
+import { MapFromVariable } from "./MapFromVariable";
 import { generateMeta } from "./meta";
+import { useTableVars } from "./vars";
+
+/** Nama variabel yang dipakai kolom "Dari variabel" dan token {variabel.kolom}. */
+function usedVars(data: GenerateData) {
+  const names = new Set<string>();
+  for (const c of data.columns) {
+    if (c.kind === "var" && c.varName) names.add(c.varName);
+    if (c.kind === "pattern") for (const m of String(c.value ?? "").matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\.[^{}]+\}/g)) names.add(m[1]);
+  }
+  return [...names];
+}
 
 export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
   const cols = listEditor(update, "columns");
   const set = <K extends keyof typeof data>(key: K, value: (typeof data)[K]) => update((d) => void (d[key] = value));
+  const tables = useTableVars();
+  const used = usedVars(data);
+  const byVar = data.rowsMode === "var";
+  const rowsVar = tables.find((t) => t.name === data.rowsFrom);
 
   return (
     <>
@@ -54,11 +70,41 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
           </Field>
         ) : (
           <>
+            <Field group label="Jumlah baris">
+              <Segmented
+                value={byVar ? "var" : "fixed"}
+                options={[["fixed", "Angka tetap"], ["var", "Ikuti data variabel"]]}
+                onChange={(v) => update((d) => {
+                  d.rowsMode = v;
+                  if (v === "var" && !d.rowsFrom) d.rowsFrom = used[0] ?? tables[0]?.name ?? "";
+                })}
+              />
+            </Field>
             <Row cols="1fr 1fr 1fr">
-              <Field label="Jumlah baris"><Input type="number" value={data.rows} onChange={(e) => set("rows", e.target.value)} /></Field>
+              {byVar ? (
+                <Field label="Variabel">
+                  <Input mono list="generate-rows-vars" value={data.rowsFrom ?? ""} placeholder="nasabah" onChange={(e) => set("rowsFrom", e.target.value.trim())} />
+                  <datalist id="generate-rows-vars">
+                    {[...new Set([...used, ...tables.map((t) => t.name)])].map((n) => <option key={n} value={n} />)}
+                  </datalist>
+                </Field>
+              ) : (
+                <Field label="Jumlah"><Input type="number" value={data.rows} onChange={(e) => set("rows", e.target.value)} /></Field>
+              )}
               <Field label="Seed"><Input value={data.seed} placeholder="acak" onChange={(e) => set("seed", e.target.value)} /></Field>
               <Field label="Negatif %"><Input type="number" value={data.badPct} onChange={(e) => set("badPct", e.target.value)} /></Field>
             </Row>
+            {byVar && (
+              <Hint>
+                Jumlah baris file = jumlah data di {"{{"}{data.rowsFrom || "variabel"}{"}}"} saat run
+                {rowsVar ? ` (run terakhir: ${rowsVar.count} baris).` : "."}
+              </Hint>
+            )}
+            {(used.length > 0 || byVar) && (
+              <Field label="Jika data variabel kurang dari jumlah baris">
+                <Select value={data.whenShort ?? "blank"} options={WHEN_SHORT} onValueChange={(v) => set("whenShort", v as WhenShort)} />
+              </Field>
+            )}
             <Hint>Seed yang sama = data yang sama setiap run. Negatif % = persentase baris yang salah satu nilainya dirusak (kosong, teks sangat panjang, karakter aneh) untuk menguji validasi.</Hint>
             {data.columns.map((c, i) => (
               <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)}>
@@ -67,7 +113,10 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
                 <ColumnFields col={c} previous={data.columns.slice(0, i).map((x) => x.name)} edit={(patch) => cols.edit(i, patch)} />
               </ItemCard>
             ))}
-            <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "fixed", value: "" })}>+ Kolom</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "fixed", value: "" })}>+ Kolom</Button>
+              <MapFromVariable update={update} />
+            </div>
           </>
         )}
         <DataPreview data={data} />

@@ -3,6 +3,8 @@
 import { Faker, id_ID, en, base } from '@faker-js/faker';
 import { DATE_FORMATS } from '@/shared/constants';
 import { parsePattern } from '@/shared/pattern';
+import { columnIndex, toRowTable } from '@/shared/table';
+import { typeOf } from './vars.js';
 
 // Pembuat nilai untuk jenis "Data acak realistis" (labelnya ada di shared/constants FAKE_TYPES)
 export const FAKES = {
@@ -40,7 +42,7 @@ function formatDate(d, fmt) {
 }
 
 /** Isi satu nilai dari token pola (lihat shared/pattern.ts). */
-function renderPattern(tokens, { f, row, now, rec }) {
+function renderPattern(tokens, { f, row, now, rec, fromVar }) {
   return tokens
     .map((t) => {
       switch (t.type) {
@@ -57,12 +59,13 @@ function renderPattern(tokens, { f, row, now, rec }) {
         case 'month': return pad(now.getMonth() + 1);
         case 'day': return pad(now.getDate());
         case 'column': return toText(rec[t.name]);
+        case 'varcol': return toText(fromVar(t.name, t.idx, row, t.column));
         default: return '';
       }
     })
     .join('');
 }
-const toText = (v) => (v === null || v === undefined ? '' : String(v));
+const toText = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 /** Ubah teks seed jadi angka. Seed kosong = acak, tapi tetap dicatat agar bisa diulang. */
 export function seedNumber(seed) {
@@ -108,14 +111,49 @@ export function parseDelimited(text) {
 }
 
 /**
- * Hasilkan data dari pengaturan kartu.
- * @returns {{headers:string[], rows:any[][], seed:number, badRows:number[]}}
+ * Ambil daftar/tabel dari variabel yang dipakai kolom "Dari variabel", token {variabel.kolom},
+ * dan pilihan "Ikuti data variabel".
+ * placeholders = untuk pratinjau: variabel yang belum ada diganti contoh ‹nama.kolom #1›.
  */
-export function generateData(d, { limit } = {}) {
+function loadSources(names, vars, placeholders, notes) {
+  const sources = {};
+  for (const name of names) {
+    if (vars && Object.prototype.hasOwnProperty.call(vars, name)) {
+      const table = toRowTable(vars[name]);
+      if (!table) {
+        throw new Error(
+          `Variabel {{${name}}} berisi ${typeOf(vars[name])}, bukan daftar atau tabel. ` +
+            `Untuk nilai yang sama di semua baris, pakai jenis "Teks tetap" dengan {{${name}}}.`,
+        );
+      }
+      sources[name] = table;
+    } else if (placeholders) {
+      sources[name] = null;
+      notes.push(`{{${name}}} belum ada isinya. Jalankan workflow sekali supaya pratinjau memakai data aslinya.`);
+    } else {
+      const have = Object.keys(vars || {});
+      throw new Error(
+        `Variabel {{${name}}} belum ada. Pastikan kartu yang membuatnya tersambung sebelum kartu ini ` +
+          `(variabel yang ada: ${have.join(', ') || '-'})`,
+      );
+    }
+  }
+  return sources;
+}
+
+/**
+ * Hasilkan data dari pengaturan kartu.
+ * @param {any} d  data kartu Generate File
+ * @param {{limit?: number, vars?: Record<string, unknown>, counts?: Record<string, number>, placeholders?: boolean}} [opts]
+ *   vars = variabel run (atau contoh dari run terakhir untuk pratinjau);
+ *   counts = jumlah baris asli tiap variabel (pratinjau hanya menerima contohnya)
+ * @returns {{headers:string[], rows:any[][], seed:number, badRows:number[], sources:{name:string,count:number|null}[], notes:string[]}}
+ */
+export function generateData(d, { limit, vars, counts, placeholders = false } = {}) {
   const seed = seedNumber(d.seed);
   if (d.mode === 'manual') {
     const { headers, rows } = parseManual(d.manual);
-    return { headers, rows: limit ? rows.slice(0, limit) : rows, seed, badRows: [] };
+    return { headers, rows: limit ? rows.slice(0, limit) : rows, seed, badRows: [], sources: [], notes: [] };
   }
 
   const f = new Faker({ locale: [id_ID, en, base] });
@@ -124,12 +162,11 @@ export function generateData(d, { limit } = {}) {
   const fb = new Faker({ locale: [base] });
   fb.seed(seed + 1);
   const cols = d.columns || [];
-  const total = Math.max(1, Math.min(Number(d.rows) || 1, 100000));
-  const count = limit ? Math.min(limit, total) : total;
   const now = new Date();
   const badPct = Math.max(0, Math.min(Number(d.badPct) || 0, 100));
   const rows = [];
   const badRows = [];
+  const notes = [];
 
   // pola diurai sekali per kolom; kolom boleh merujuk kolom sebelumnya dengan {nama}
   const patterns = cols.map((c, i) => {
@@ -138,6 +175,61 @@ export function generateData(d, { limit } = {}) {
     if (errors.length) throw new Error(`Pola kolom "${c.name}": ${errors.join('; ')}`);
     return tokens;
   });
+
+  // ---- data dari variabel ----
+  const byVar = d.rowsMode === 'var';
+  const names = new Set();
+  cols.forEach((c, i) => {
+    if (c.kind === 'var') names.add(String(c.varName || '').trim());
+    patterns[i]?.forEach((t) => t.type === 'varcol' && names.add(t.name));
+  });
+  if (byVar) names.add(String(d.rowsFrom || '').trim());
+  const sources = loadSources([...names], vars, placeholders, notes);
+  const lengthOf = (name) => counts?.[name] ?? sources[name]?.rows.length ?? null;
+
+  // posisi kolom dicari sekali di awal, supaya salah ketik langsung ketahuan
+  const varIdx = cols.map((c) => (c.kind === 'var' && sources[c.varName] ? columnIndex(sources[c.varName], c.varColumn, `Kolom "${c.name}"`) : -1));
+  patterns.forEach((tokens, i) => {
+    if (!tokens) return;
+    patterns[i] = tokens.map((t) =>
+      t.type === 'varcol' ? { ...t, idx: sources[t.name] ? columnIndex(sources[t.name], t.column, `Pola kolom "${cols[i].name}" {${t.name}.${t.column}}`) : -1 } : t,
+    );
+  });
+
+  let total;
+  if (byVar) total = Math.min(lengthOf(d.rowsFrom) ?? limit ?? 8, 100000);
+  else total = Math.max(1, Math.min(Number(d.rows) || 1, 100000));
+  const count = limit ? Math.min(limit, total) : total;
+
+  const whenShort = d.whenShort || 'blank';
+  for (const name of names) {
+    const len = lengthOf(name);
+    if (len === null || len >= total) continue;
+    if (whenShort === 'fail') {
+      throw new Error(
+        `Variabel {{${name}}} hanya punya ${len} baris, padahal file butuh ${total} baris. ` +
+          `Ubah pilihan "Jika data variabel kurang", atau samakan jumlah barisnya.`,
+      );
+    }
+    notes.push(
+      `{{${name}}} hanya punya ${len} baris; baris ${len + 1}–${total} ` +
+        (whenShort === 'repeat' && len ? 'memakai ulang datanya dari baris pertama.' : 'dikosongkan untuk kolom dari variabel ini.'),
+    );
+  }
+
+  /** Nilai baris ke-r dari variabel; kalau datanya kurang, ikuti pilihan whenShort. */
+  const fromVar = (name, idx, r, column) => {
+    const t = sources[name];
+    if (!t) return `‹${column ? `${name}.${column}` : name} #${r + 1}›`;
+    const len = t.rows.length;
+    let at = r;
+    if (r >= len) {
+      if (whenShort !== 'repeat' || !len) return '';
+      at = r % len;
+    }
+    const v = t.rows[at]?.[idx];
+    return v === null || v === undefined ? '' : v;
+  };
 
   for (let r = 0; r < count; r++) {
     const rec = {};
@@ -151,7 +243,7 @@ export function generateData(d, { limit } = {}) {
           v = (Number(c.start) || 0) + r * (Number(c.step) || 1);
           break;
         case 'pattern':
-          v = renderPattern(patterns[ci], { f, row: r, now, rec });
+          v = renderPattern(patterns[ci], { f, row: r, now, rec, fromVar });
           break;
         case 'fake':
           v = (FAKES[c.fake] || FAKES.name)[1](f);
@@ -166,6 +258,11 @@ export function generateData(d, { limit } = {}) {
           const from = new Date(c.from || `${now.getFullYear()}-01-01`);
           const to = new Date(c.to || `${now.getFullYear()}-12-31`);
           v = formatDate(f.date.between({ from: Math.min(from, to), to: Math.max(from, to) }), c.format || DATE_FORMATS[0]);
+          break;
+        }
+        case 'var': {
+          const x = fromVar(c.varName, varIdx[ci], r, c.varColumn);
+          v = x !== null && typeof x === 'object' ? JSON.stringify(x) : x;
           break;
         }
         case 'list': {
@@ -188,5 +285,6 @@ export function generateData(d, { limit } = {}) {
     }
     rows.push(row);
   }
-  return { headers: cols.map((c) => c.name), rows, seed, badRows };
+  const used = [...names].map((name) => ({ name, count: lengthOf(name) }));
+  return { headers: cols.map((c) => c.name), rows, seed, badRows, sources: used, notes };
 }

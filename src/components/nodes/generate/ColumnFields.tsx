@@ -1,6 +1,7 @@
 // Isian khusus per jenis kolom di kartu Generate File.
 import { DATE_FORMATS, FAKE_TYPES } from "@/shared/constants";
 import { PatternField } from "./PatternField";
+import { VarColumnFields } from "./VarColumnFields";
 import type { GenColumn } from "@/shared/types";
 import { Row } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -38,5 +39,7 @@ export function ColumnFields({ col, previous, edit }: {
       );
     case "list":
       return input("value", "Pisahkan dengan koma: A, B, C");
+    case "var":
+      return <VarColumnFields col={col} edit={edit} />;
   }
 }

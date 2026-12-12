@@ -32,8 +32,11 @@ export const api = {
     form.append("file", file);
     return request<{ fileId: string; fileName: string; size: number }>("/api/uploads", { method: "POST", body: form });
   },
-  previewData: (data: unknown) =>
-    request<{ headers: string[]; rows: unknown[][]; seed: number; badRows: number[] }>("/api/generate/preview", { method: "POST", body: send(data) }),
+  previewData: (data: unknown, vars: Record<string, unknown> = {}, counts: Record<string, number> = {}) =>
+    request<{ headers: string[]; rows: unknown[][]; seed: number; badRows: number[]; sources: { name: string; count: number | null }[]; notes: string[] }>(
+      "/api/generate/preview",
+      { method: "POST", body: send({ data, vars, counts }) },
+    ),
   testDb: (workflowId: string, nodeId: string, data: unknown) =>
     request<{ ok: true; ms: number; version: string }>("/api/db/test", { method: "POST", body: send({ workflowId, nodeId, data }) }),
 };

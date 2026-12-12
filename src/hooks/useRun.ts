@@ -19,7 +19,7 @@ export function useRun(flush: () => Promise<void>) {
         const s = useEditor.getState();
         if (ev.type === "log") s.log(ev.level, ev.msg, ev.t);
         if (ev.type === "node") s.setNodeStatus(ev.nodeId, ev.status);
-        if (ev.type === "var") s.setVar(ev.name, { type: ev.vtype, preview: ev.preview });
+        if (ev.type === "var") s.setVar(ev.name, { type: ev.vtype, preview: ev.preview, columns: ev.columns, count: ev.count, sample: ev.sample });
         if (ev.type === "done") {
           es.close();
           s.finishRun();

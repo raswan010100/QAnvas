@@ -12,12 +12,14 @@ export const generateMeta: NodeMeta<"generate"> = {
     tips: [
       "Atur kolom: setiap kolom punya jenis isi, misalnya urutan, pola, atau data acak.",
       "Pola menggabungkan teks tetap dengan token, misalnya L00003{acak:13}.",
+      "Data dari kartu sebelumnya: simpan hasil query ke variabel (“Seluruh tabel”), lalu pakai jenis kolom “Dari variabel” atau tombol “Petakan dari variabel”. Baris ke-1 file diisi baris ke-1 data, dan seterusnya.",
+      "Di Pola, {variabel.kolom} mengambil nilai variabel di baris yang sama, misalnya TRF-{nasabah.no_rekening}.",
       "Isi Seed supaya data yang sama terulang di setiap run.",
       "Tekan “Pratinjau data” untuk melihat hasilnya sebelum run.",
     ],
   },
   defaults: () => ({
-    name: "Generate File", format: "csv", fileName: "data-uji", mode: "columns", rows: 100, seed: "", badPct: 0,
+    name: "Generate File", format: "csv", fileName: "data-uji", mode: "columns", rows: 100, rowsMode: "fixed", rowsFrom: "", whenShort: "blank", seed: "", badPct: 0,
     csvDelimiter: ",", header: true, bom: false, sheetName: "Data", pdfTitle: "", manual: "", dest: "run", localPath: "",
     columns: [
       { name: "id", kind: "seq", start: 1, step: 1 },
@@ -27,6 +29,6 @@ export const generateMeta: NodeMeta<"generate"> = {
     ],
   }),
   summary: (d) =>
-    `${d.format.toUpperCase()} · ${d.mode === "manual" ? "data manual" : `${d.rows || 0} baris × ${d.columns.length} kolom`}` +
+    `${d.format.toUpperCase()} · ${d.mode === "manual" ? "data manual" : `${d.rowsMode === "var" ? `baris ikut {{${d.rowsFrom || "?"}}}` : `${d.rows || 0} baris`} × ${d.columns.length} kolom`}` +
     (Number(d.badPct) ? ` · ${d.badPct}% negatif` : ""),
 };

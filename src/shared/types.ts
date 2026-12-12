@@ -45,7 +45,7 @@ export interface DownloadData {
   localPath: string;
 }
 
-export type ColumnKind = "fixed" | "seq" | "pattern" | "fake" | "number" | "date" | "list";
+export type ColumnKind = "fixed" | "seq" | "pattern" | "fake" | "number" | "date" | "list" | "var";
 export interface GenColumn {
   name: string;
   kind: ColumnKind;
@@ -59,13 +59,22 @@ export interface GenColumn {
   from?: string;
   to?: string;
   format?: string;
+  /** jenis "var": nama variabel daftar/tabel dan kolom yang diambil */
+  varName?: string;
+  varColumn?: string;
 }
+/** Kalau data variabel lebih sedikit dari jumlah baris file */
+export type WhenShort = "blank" | "repeat" | "fail";
 export interface GenerateData {
   name: string;
   format: "csv" | "xlsx" | "pdf";
   fileName: string;
   mode: "columns" | "manual";
   rows: number | string;
+  /** "fixed" = pakai angka di rows; "var" = ikuti jumlah data variabel rowsFrom */
+  rowsMode?: "fixed" | "var";
+  rowsFrom?: string;
+  whenShort?: WhenShort;
   seed: string;
   badPct: number | string;
   csvDelimiter: "," | ";" | "|" | "tab";
@@ -268,5 +277,5 @@ export type LogLevel = "info" | "ok" | "warn" | "error";
 export type RunEvent =
   | { type: "log"; t: number; level: LogLevel; msg: string; nodeId?: string }
   | { type: "node"; nodeId: string; status: NodeStatus }
-  | { type: "var"; name: string; vtype: string; preview: string }
+  | { type: "var"; name: string; vtype: string; preview: string; columns?: string[]; count?: number; sample?: unknown[][] }
   | { type: "done"; status: "passed" | "failed" };

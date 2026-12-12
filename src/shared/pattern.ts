@@ -19,6 +19,7 @@ export const PATTERN_TOKENS: { token: string; desc: string; insert: string; exam
   { token: "{pilih:A|B|C}", desc: "salah satu pilihan, dipisah tanda |", insert: "{pilih:A|B}", example: ["{pilih:L|P}", "P"] },
   { token: "{tahun} {bulan} {hari}", desc: "tanggal hari ini", insert: "{tahun}{bulan}{hari}", example: ["{tahun}-{bulan}", "2026-12"] },
   { token: "{nama kolom}", desc: "nilai kolom lain (yang posisinya di atas) di baris yang sama", insert: "", example: ["{id}", "1001"] },
+  { token: "{variabel.kolom}", desc: "nilai kolom dari variabel daftar/tabel (misal hasil kartu Database) di baris yang sama", insert: "", example: ["{nasabah.nama}", "Budi"] },
 ];
 
 export type PatternToken =
@@ -28,10 +29,18 @@ export type PatternToken =
   | { type: "range"; min: number; max: number }
   | { type: "pick"; options: string[] }
   | { type: "year" | "month" | "day" }
-  | { type: "column"; name: string };
+  | { type: "column"; name: string }
+  | { type: "varcol"; name: string; column: string };
 
 const LENGTH_TYPES = { acak: "digits", huruf: "upper", kecil: "lower", alnum: "alnum", hex: "hex" } as const;
 const DATE_TYPES = { tahun: "year", bulan: "month", hari: "day" } as const;
+/** {variabel.kolom}: nama variabel (aturan sama dengan VAR_NAME) + nama kolom */
+const VAR_COLUMN = /^([A-Za-z_][A-Za-z0-9_]*)\.(.+)$/;
+
+/** Nama variabel yang dirujuk lewat {variabel.kolom} di dalam pola. */
+export function patternVars(tokens: PatternToken[]): string[] {
+  return [...new Set(tokens.flatMap((t) => (t.type === "varcol" ? [t.name] : [])))];
+}
 
 /** Urai satu isi kurung kurawal. Mengembalikan token, atau pesan error (string). */
 function parseToken(raw: string, columns: string[]): Exclude<PatternToken, { type: "text" }> | string {
@@ -65,6 +74,8 @@ function parseToken(raw: string, columns: string[]): Exclude<PatternToken, { typ
   }
   if (name in DATE_TYPES && arg === null) return { type: DATE_TYPES[name as keyof typeof DATE_TYPES] };
   if (columns.includes(key)) return { type: "column", name: key };
+  const v = key.match(VAR_COLUMN);
+  if (v) return { type: "varcol", name: v[1], column: v[2].trim() };
   return `{${key}}: token tidak dikenal (atau kolom "${key}" tidak ada sebelum kolom ini)`;
 }
 
@@ -112,6 +123,7 @@ export function samplePattern(tokens: PatternToken[], row = 0): string {
         case "month": return two(now.getMonth() + 1);
         case "day": return two(now.getDate());
         case "column": return `‹${t.name}›`;
+        case "varcol": return `‹${t.name}.${t.column}›`;
       }
     })
     .join("");

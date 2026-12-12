@@ -59,9 +59,12 @@ async function writePdf({ headers, rows }, d, file) {
 export default async function generate(node, ctx, shared) {
   const d = node.data;
   const format = ['csv', 'xlsx', 'pdf'].includes(d.format) ? d.format : 'csv';
-  const data = generateData(d);
+  const data = generateData(d, { vars: ctx.vars });
   if (d.mode !== 'manual') {
     ctx.log('info', `Seed ${data.seed} · ${data.rows.length} baris · ${data.headers.length} kolom`);
+    data.sources.forEach((s) => ctx.log('info', `Data dari {{${s.name}}}: ${s.count} baris`));
+    data.notes.forEach((n) => ctx.log('warn', n));
+    if (!data.rows.length) ctx.log('warn', 'Variabel tidak berisi data, file hanya berisi nama kolom');
     if (data.badRows.length) {
       const list = data.badRows.slice(0, 20).join(', ') + (data.badRows.length > 20 ? ', …' : '');
       ctx.log('warn', `${data.badRows.length} baris berisi data negatif: baris ${list}`);

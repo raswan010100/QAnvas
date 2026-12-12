@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { useEditor } from "@/stores/editor";
+import { previewVars } from "./vars";
 import { cn } from "@/lib/utils";
 import type { GenerateData } from "@/shared/types";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,8 @@ export function DataPreview({ data }: { data: GenerateData }) {
     setLoading(true);
     setError(null);
     try {
-      setResult(await api.previewData(data));
+      const { values, counts } = previewVars(useEditor.getState().vars);
+      setResult(await api.previewData(data, values, counts));
     } catch (e) {
       setError((e as Error).message);
       setResult(null);
@@ -52,7 +55,9 @@ export function DataPreview({ data }: { data: GenerateData }) {
           <p className="mt-1 text-[11.5px] text-muted">
             {data.mode !== "manual" && <>Seed {result.seed}{data.seed === "" && " (acak; isi kolom Seed dengan angka ini agar run memakai data yang sama)"}. </>}
             Baris merah = data negatif.
+            {result.sources?.some((s) => s.count !== null) && " Data variabel diambil dari run terakhir."}
           </p>
+          {result.notes?.map((n) => <p key={n} className="mt-1 text-[11.5px] text-warning">{n}</p>)}
         </>
       )}
     </div>

@@ -14,7 +14,8 @@ import readfile from './nodes/readfile.js';
 import verify from './nodes/verify.js';
 import api from './nodes/api.js';
 import job from './nodes/job.js';
-import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf } from './vars.js';
+import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf, isTable } from './vars.js';
+import { toRowTable } from '@/shared/table';
 
 const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job };
 // kartu ini menyisipkan {{variabel}} sendiri per langkah/query/kondisi (karena variabel bisa dibuat di tengah kartu)
@@ -98,9 +99,9 @@ async function execute(run, wf) {
     const n = String(name || '').trim();
     if (!VAR_NAME.test(n)) throw new Error(`nama variabel "${n}" tidak valid (pakai huruf, angka, garis bawah; tidak diawali angka)`);
     ctx.vars[n] = value;
-    const info = { type: typeOf(value), preview: preview(value, 300) };
+    const info = { type: typeOf(value), preview: preview(value, 300), ...tableInfo(value) };
     run.vars[n] = info;
-    emit(run, { type: 'var', name: n, vtype: info.type, preview: info.preview });
+    emit(run, { type: 'var', name: n, vtype: info.type, preview: info.preview, columns: info.columns, count: info.count, sample: info.sample });
     ctx.log('info', `     {{${n}}} = ${preview(value)}`, nodeId);
   };
   const setNode = (nodeId, status) => {
@@ -156,6 +157,17 @@ async function execute(run, wf) {
     await fs.writeFile(path.join(runDir, 'run.json'), JSON.stringify(snapshot(run, 'events'), null, 2)).catch(() => {});
     emit(run, { type: 'done', status: run.status });
   }
+}
+
+/**
+ * Untuk variabel daftar/tabel: nama kolom, jumlah baris, dan 20 baris pertama.
+ * Dipakai editor untuk pilihan kolom dan pratinjau kartu Generate File.
+ */
+function tableInfo(value) {
+  const t = Array.isArray(value) || isTable(value) ? toRowTable(value) : null;
+  if (!t) return {};
+  const cell = (v) => (v === null || v === undefined ? v : typeof v === 'object' ? JSON.stringify(v).slice(0, 200) : typeof v === 'string' ? v.slice(0, 200) : v);
+  return { columns: t.columns, count: t.rows.length, sample: t.rows.slice(0, 20).map((r) => r.map(cell)) };
 }
 
 /** Salinan data run tanpa EventEmitter (dan field lain yang disebut). */

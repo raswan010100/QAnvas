@@ -51,7 +51,9 @@ const rules: Rules = {
       const cols = d.columns || [];
       const rows = Number(d.rows);
       if (!cols.length) p.push("belum ada kolom");
-      if (!(rows >= 1 && rows <= 100000)) p.push("jumlah baris harus 1–100000");
+      if (d.rowsMode === "var") {
+        if (badVar(d.rowsFrom)) p.push("pilih variabel untuk jumlah baris");
+      } else if (!(rows >= 1 && rows <= 100000)) p.push("jumlah baris harus 1–100000");
       const pct = Number(d.badPct || 0);
       if (!(pct >= 0 && pct <= 100)) p.push("data negatif harus 0–100%");
       cols.forEach((c, i) => {
@@ -62,6 +64,7 @@ const rules: Rules = {
           if (blank(c.value)) p.push(`pola ${n} kosong`);
           else parsePattern(String(c.value), cols.slice(0, i).map((x) => x.name)).errors.forEach((e) => p.push(`${n}: ${e}`));
         }
+        if (c.kind === "var" && badVar(c.varName)) p.push(`${n}: nama variabel belum diisi atau tidak valid`);
         if (c.kind === "number" && Number(c.min) > Number(c.max)) p.push(`${n}: min lebih besar dari max`);
         if (c.kind === "date" && ((c.from && isNaN(+new Date(c.from))) || (c.to && isNaN(+new Date(c.to))))) p.push(`${n}: tanggal tidak valid`);
       });
