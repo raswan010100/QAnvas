@@ -35,10 +35,10 @@ function Heading({ children }: { children: React.ReactNode }) {
 /** Panduan lengkap: langkah awal, penjelasan kartu, variabel, status, dan pintasan. */
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Panduan QA Flow" footer={<Button variant="primary" onClick={onClose}>Mengerti</Button>}>
+    <Dialog open={open} onClose={onClose} title="Panduan QAnvas" footer={<Button variant="primary" onClick={onClose}>Mengerti</Button>}>
       <div className="min-h-0 overflow-auto pr-1 text-[13px] leading-relaxed">
         <p className="text-muted">
-          QA Flow menyusun pengujian sebagai rangkaian kartu: buka halaman web, isi form, ambil data dari file atau database, lalu cek apakah hasilnya sesuai.
+          QAnvas menyusun pengujian sebagai rangkaian kartu: buka halaman web, isi form, ambil data dari file atau database, lalu cek apakah hasilnya sesuai.
         </p>
 
         <Heading>Mulai cepat</Heading>

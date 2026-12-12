@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   ],
   turbopack: {
     // Mesin QA sengaja membaca/menulis file di path yang ditentukan pengguna (folder tujuan, file SQLite, …).
-    // Peringatan "tracing seluruh project" hanya relevan untuk deploy serverless; QA Flow dijalankan dengan `next start`.
+    // Peringatan "tracing seluruh project" hanya relevan untuk deploy serverless; QAnvas dijalankan dengan `next start`.
     ignoreIssue: [{ path: /src\/server\//, title: /Dynamic filesystem access/ }],
   },
 };

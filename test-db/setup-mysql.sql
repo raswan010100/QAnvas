@@ -1,4 +1,4 @@
--- Siapkan database uji QA Flow di MySQL / MariaDB.
+-- Siapkan database uji QAnvas di MySQL / MariaDB.
 -- Jalankan dari folder qa-flow:  mysql -u root < test-db/setup-mysql.sql
 -- Hasil: user qa_tester (password qa_rahasia), database qa_test berisi tabel nasabah & transaksi.
 

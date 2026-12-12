@@ -10,7 +10,7 @@ export const uploadMeta: NodeMeta<"upload"> = {
   help: {
     what: "Mengirim file ke server lewat SFTP, FTP, FTPS, atau HTTP.",
     tips: [
-      "Sumber Komputer: pilih file dari laptop, file disimpan di QA Flow dulu.",
+      "Sumber Komputer: pilih file dari laptop, file disimpan di QAnvas dulu.",
       "Sumber Kartu sebelumnya: kirim file hasil Download, Generate, Database, atau Skenario “Klik & download”.",
       "Folder tujuan dibuat otomatis kalau belum ada.",
     ],

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const wf = await getWorkflow((await params).id);
-  return { title: wf ? `${wf.name} · QA Flow` : "QA Flow" };
+  return { title: wf ? `${wf.name} · QAnvas` : "QAnvas" };
 }
 
 export default async function WorkflowPage({ params }: { params: Promise<{ id: string }> }) {

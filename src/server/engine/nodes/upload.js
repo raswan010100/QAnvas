@@ -20,7 +20,7 @@ async function resolveSource(d, ctx, shared) {
     await fs.writeFile(p, Buffer.from(await res.arrayBuffer()));
     return { path: p, name };
   }
-  if (!isSafeId(d.fileId)) throw new Error('File belum diunggah ke server QA Flow');
+  if (!isSafeId(d.fileId)) throw new Error('File belum diunggah ke server QAnvas');
   const p = path.join(dirs.uploads, d.fileId);
   await fs.access(p).catch(() => {
     throw new Error(`File "${d.fileName}" tidak ditemukan, unggah ulang di kartu ini`);

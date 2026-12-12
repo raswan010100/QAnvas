@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "QA Flow",
+  title: "QAnvas",
   description: "Workflow builder untuk QA automation",
 };
 

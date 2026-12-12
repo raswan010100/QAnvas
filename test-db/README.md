@@ -51,7 +51,7 @@ mysql -u qa_tester -pqa_rahasia qa_test < test-db/data-tambahan.sql      # MySQL
 
 Isi data setelahnya: 110 nasabah (81 AKTIF, 26 NONAKTIF, 3 BLOKIR), 28 di cabang JKT, 7 tanpa email, 15 bersaldo 0.
 
-## 3. Isian kartu Database di QA Flow
+## 3. Isian kartu Database di QAnvas
 
 | Isian | PostgreSQL | MySQL |
 |---|---|---|

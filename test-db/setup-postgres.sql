@@ -1,4 +1,4 @@
--- Siapkan database uji QA Flow di PostgreSQL.
+-- Siapkan database uji QAnvas di PostgreSQL.
 -- Jalankan dari folder qa-flow:  psql -d postgres -f test-db/setup-postgres.sql
 -- Hasil: user qa_tester (password qa_rahasia), database qa_test berisi tabel nasabah & transaksi.
 

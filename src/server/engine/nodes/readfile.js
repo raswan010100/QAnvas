@@ -1,6 +1,6 @@
 // Kartu "Baca File": ambil nilai dari file (CSV, XLSX, PDF, teks, JSON) ke variabel.
 // Sumber: file terakhir dari kartu sebelumnya (Download / Generate / Database / Skenario download)
-// atau path file di komputer yang menjalankan QA Flow.
+// atau path file di komputer yang menjalankan QAnvas.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import ExcelJS from 'exceljs';

@@ -48,7 +48,7 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
 
   return (
     <header className="flex flex-wrap items-center gap-2.5 bg-accent px-4 py-2.5 text-white">
-      <h1 className="font-display text-lg font-semibold">QA Flow</h1>
+      <h1 className="font-display text-lg font-semibold" title="QAnvas: draw your tests, run your quality">QAnvas</h1>
       <div className="mr-auto flex flex-wrap items-center gap-1.5">
         <select aria-label="Pilih workflow" className={headerInput} value={workflow.id} onChange={(e) => open(e.target.value)}>
           {list.map((w) => (
@@ -60,7 +60,7 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
         <input aria-label="Nama workflow" className={`${headerInput} w-52`} value={workflow.name} placeholder="Nama workflow" onChange={(e) => setName(e.target.value)} />
         <span className="min-w-20 text-xs opacity-80" title="Perubahan disimpan otomatis">{SAVE_LABEL[saveState]}</span>
       </div>
-      <Button variant="onAccent" onClick={onHelp} title="Cara memakai QA Flow"><CircleHelp className="size-4" />Panduan</Button>
+      <Button variant="onAccent" onClick={onHelp} title="Cara memakai QAnvas"><CircleHelp className="size-4" />Panduan</Button>
       <Button variant="onAccent" onClick={create} title="Buat workflow kosong baru">+ Baru</Button>
       <Button variant="onAccent" onClick={remove} title="Hapus workflow ini (klik dua kali)">{confirmDelete ? "Klik lagi untuk hapus" : "Hapus"}</Button>
       <Button variant="onAccent" onClick={() => setDialog("export")} title="Salin workflow sebagai JSON (tanpa password)">Export</Button>

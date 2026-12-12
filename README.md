@@ -1,4 +1,6 @@
-# QA Flow
+# QAnvas
+
+*Draw your tests, run your quality.*
 
 Workflow builder untuk QA automation bergaya n8n. Kartu di-drag ke kanvas, disambungkan, lalu dijalankan.
 
@@ -33,7 +35,7 @@ Perintah lain: `npm run lint` (ESLint) dan `npm run typecheck` (TypeScript).
 
 **Bantuan di aplikasi:** tombol **Panduan** di toolbar berisi langkah awal, penjelasan setiap kartu, variabel, arti warna kartu, dan pintasan. Pengguna baru juga melihat kotak “Cara mulai” di kanvas. Setiap kartu punya kotak “Cara pakai” di panel kanan. Teks bantuan per kartu ada di `help` pada `src/components/nodes/<kartu>/meta.ts`.
 
-QA Flow **tidak cocok di-deploy ke Vercel / serverless**, karena run Playwright butuh browser sungguhan dan bisa berjalan lama. Jalankan di laptop atau server sendiri dengan `next start`.
+QAnvas **tidak cocok di-deploy ke Vercel / serverless**, karena run Playwright butuh browser sungguhan dan bisa berjalan lama. Jalankan di laptop atau server sendiri dengan `next start`.
 
 ## Struktur project
 
@@ -123,7 +125,7 @@ Kartu bisa menyimpan nilai ke **variabel**, lalu nilai itu dipakai di kartu mana
 
 | Field | Keterangan |
 |---|---|
-| Sumber | **Komputer**: file diunggah dulu ke server QA Flow (`data/uploads`). **URL**: file diunduh saat run. **Kartu sebelumnya**: file terakhir hasil kartu Download File atau Generate File di run yang sama. |
+| Sumber | **Komputer**: file diunggah dulu ke server QAnvas (`data/uploads`). **URL**: file diunduh saat run. **Kartu sebelumnya**: file terakhir hasil kartu Download File atau Generate File di run yang sama. |
 | Protokol | `sftp` (port 22), `ftp` / `ftps` (port 21), atau `http`. Untuk `http`, isi *URL endpoint*; file dikirim sebagai multipart field `file` dengan Basic Auth. |
 | Host, Port, Username, Password | Kredensial server tujuan |
 | Folder tujuan | Dibuat otomatis kalau belum ada (SFTP/FTP) |
@@ -134,7 +136,7 @@ Kartu bisa menyimpan nilai ke **variabel**, lalu nilai itu dipakai di kartu mana
 |---|---|
 | Protokol | `sftp`, `ftp`, `ftps`, atau `http`. Untuk `http`, isi *URL file*; username dan password opsional (Basic Auth). |
 | Host, Port, Path file di server, Username, Password | Lokasi file di server sumber |
-| Simpan ke | **Hasil run**: `data/runs/<runId>/`, link unduhnya muncul di log. **Folder lokal**: folder di komputer yang menjalankan QA Flow. |
+| Simpan ke | **Hasil run**: `data/runs/<runId>/`, link unduhnya muncul di log. **Folder lokal**: folder di komputer yang menjalankan QAnvas. |
 
 File hasil download bisa langsung dikirim ke server lain dengan kartu Upload File (sumber: *Kartu sebelumnya*).
 
@@ -199,7 +201,7 @@ Untuk mencoba di Mac, folder [`test-db/`](test-db/README.md) berisi skrip pemasa
 Menjalankan query berurutan ke **MySQL / MariaDB**, **PostgreSQL**, **SQL Server**, atau **SQLite**. Kartu ini cocok untuk menyiapkan data uji, membersihkannya, atau memastikan data di database sudah benar setelah skenario dijalankan.
 
 - **Koneksi:** host, port, nama database, username, password, dan SSL. Untuk SQLite cukup path file. Tombol **Tes koneksi** langsung menampilkan versi server, atau pesan error yang jelas kalau gagal.
-- **Hanya baca (aktif secara bawaan):** query selain SELECT/WITH/SHOW/EXPLAIN/PRAGMA ditolak sebelum dijalankan. Selain itu, sesi database juga dikunci: MySQL dan PostgreSQL memakai `READ ONLY`, SQLite dibuka read-only, dan SQL Server menjalankan setiap query dalam transaksi yang selalu di-rollback. Jadi query yang lolos dari pengecekan QA Flow tetap ditolak oleh database-nya. Matikan opsi ini hanya untuk database uji.
+- **Hanya baca (aktif secara bawaan):** query selain SELECT/WITH/SHOW/EXPLAIN/PRAGMA ditolak sebelum dijalankan. Selain itu, sesi database juga dikunci: MySQL dan PostgreSQL memakai `READ ONLY`, SQLite dibuka read-only, dan SQL Server menjalankan setiap query dalam transaksi yang selalu di-rollback. Jadi query yang lolos dari pengecekan QAnvas tetap ditolak oleh database-nya. Matikan opsi ini hanya untuk database uji.
 - **Cek hasil per query:**
 
 | Cek | Contoh |
@@ -279,7 +281,7 @@ Contoh: Login (POST) → simpan `token` → Ambil data (Bearer `{{token}}`) → 
 
 Menjalankan perintah atau job di server lewat SSH.
 
-- **Server:** host, port (bawaan 22), username, lalu login dengan password atau private key. Private key berupa path file di komputer yang menjalankan QA Flow (misal `~/.ssh/id_rsa`), dengan passphrase opsional.
+- **Server:** host, port (bawaan 22), username, lalu login dengan password atau private key. Private key berupa path file di komputer yang menjalankan QAnvas (misal `~/.ssh/id_rsa`), dengan passphrase opsional.
 - **Perintah:** boleh beberapa baris (dijalankan seperti script shell) dan boleh memakai `{{variabel}}`. Folder kerja opsional.
 - **Hasil:** output tampil langsung di log selama job berjalan (200 baris pertama; stderr berwarna kuning). Job dianggap berhasil kalau exit code sama dengan yang diisi (bawaan 0), dan dihentikan kalau melewati timeout.
 - **Simpan nilai:** seluruh output, bagian output lewat regex (misal `Diproses: (\d+) data`), exit code, atau stderr.

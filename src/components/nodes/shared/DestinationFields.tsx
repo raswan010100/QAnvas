@@ -16,7 +16,7 @@ export function DestinationFields<D extends { dest: Destination; localPath: stri
         />
       </Field>
       {data.dest === "folder" ? (
-        <Field label="Folder tujuan" hint="Folder di komputer yang menjalankan QA Flow.">
+        <Field label="Folder tujuan" hint="Folder di komputer yang menjalankan QAnvas.">
           <Input value={data.localPath} placeholder="/Users/nama/Documents/qa" onChange={(e) => update((d) => void (d.localPath = e.target.value))} />
         </Field>
       ) : (

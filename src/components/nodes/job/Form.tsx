@@ -31,7 +31,7 @@ export function JobForm({ data, update }: NodeFormProps<"job">) {
           <Field label="Password"><PasswordInput value={data.password} onChange={(v) => set("password", v)} /></Field>
         ) : (
           <>
-            <Field label="Path private key" hint="File di komputer yang menjalankan QA Flow.">
+            <Field label="Path private key" hint="File di komputer yang menjalankan QAnvas.">
               <Input mono value={data.keyPath} placeholder="~/.ssh/id_rsa" onChange={(e) => set("keyPath", e.target.value)} />
             </Field>
             <Field label="Passphrase key (kosongkan kalau tidak ada)"><PasswordInput value={data.passphrase} onChange={(v) => set("passphrase", v)} /></Field>

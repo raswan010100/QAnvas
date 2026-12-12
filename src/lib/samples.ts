@@ -1,4 +1,4 @@
-// Workflow contoh yang dibuat saat QA Flow pertama kali dibuka.
+// Workflow contoh yang dibuat saat QAnvas pertama kali dibuka.
 import type { Workflow } from "@/shared/types";
 
 export function sampleWorkflow(): Omit<Workflow, "id"> {
