@@ -9,7 +9,7 @@ import { generateData } from '../datagen.js';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function toCsv({ headers, rows }, d) {
-  const sep = d.csvDelimiter === 'tab' ? '\t' : d.csvDelimiter === ';' ? ';' : ',';
+  const sep = d.csvDelimiter === 'tab' ? '\t' : [';', '|'].includes(d.csvDelimiter) ? d.csvDelimiter : ',';
   const cell = (v) => {
     const s = String(v ?? '');
     return s.includes(sep) || /["\n\r]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

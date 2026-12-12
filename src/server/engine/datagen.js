@@ -60,7 +60,9 @@ export function parseDelimited(text) {
   const src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   if (!src.trim()) return [];
   const first = src.split('\n')[0];
-  const delim = first.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
+  // pemisah = karakter yang paling sering muncul di baris pertama (koma kalau seri)
+  const count = (c) => first.split(c).length - 1;
+  const delim = ['\t', '|', ';', ','].reduce((best, c) => (count(c) > count(best) ? c : best), ',');
   const rows = [];
   let row = [], cell = '', q = false;
   for (let i = 0; i < src.length; i++) {

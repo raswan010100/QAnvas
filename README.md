@@ -156,7 +156,7 @@ Token pola: `{urut}`, `{tahun}`, `{bulan}`, `{hari}`, `{acak:N}` (N digit acak),
 
 **Isi data, mode "Isi manual":** tempel tabel langsung dari Excel atau tulis CSV. Baris pertama adalah nama kolom.
 
-**Opsi format:** CSV (pemisah koma, titik koma, atau tab; BOM UTF-8 opsional), XLSX (nama sheet; header tebal dan dibekukan), PDF (judul; otomatis landscape kalau lebih dari 6 kolom).
+**Opsi format:** CSV (pemisah koma, titik koma, pipe `|`, atau tab; BOM UTF-8 opsional), XLSX (nama sheet; header tebal dan dibekukan), PDF (judul; otomatis landscape kalau lebih dari 6 kolom).
 
 ### Database
 
@@ -193,6 +193,8 @@ Mengambil nilai dari **file terakhir** (hasil Download, Generate, Database, atau
 | Mengandung teks | semua | ya/tidak |
 | Path JSON | JSON | `data.items[0].total` |
 | Seluruh isi teks, nama file, ukuran | semua | |
+
+Pemisah CSV (koma, titik koma, pipe `|`, atau tab) dideteksi otomatis dari baris pertama.
 
 ### Verify
 

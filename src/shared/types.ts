@@ -66,7 +66,7 @@ export interface GenerateData {
   rows: number | string;
   seed: string;
   badPct: number | string;
-  csvDelimiter: "," | ";" | "tab";
+  csvDelimiter: "," | ";" | "|" | "tab";
   header: boolean;
   bom: boolean;
   sheetName: string;

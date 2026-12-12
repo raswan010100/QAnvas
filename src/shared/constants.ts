@@ -61,6 +61,13 @@ export const FAKE_TYPES = {
   sentence: "Kalimat",
 } as const;
 
+export const CSV_DELIMITERS = {
+  ",": "Koma ( , )",
+  ";": "Titik koma ( ; ) — Excel Indonesia",
+  "|": "Pipe ( | )",
+  tab: "Tab",
+} as const;
+
 export const DATE_FORMATS = ["YYYY-MM-DD", "DD/MM/YYYY", "DD-MM-YYYY", "MM/DD/YYYY"];
 
 // ---------- Database ----------

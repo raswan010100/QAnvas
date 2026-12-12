@@ -1,4 +1,4 @@
-import { COLUMN_KINDS } from "@/shared/constants";
+import { COLUMN_KINDS, CSV_DELIMITERS } from "@/shared/constants";
 import type { ColumnKind } from "@/shared/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,7 +31,7 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
       {data.format === "csv" && (
         <>
           <Field label="Pemisah">
-            <Select value={data.csvDelimiter} options={{ ",": "Koma ( , )", ";": "Titik koma ( ; ) — Excel Indonesia", tab: "Tab" }} onValueChange={(v) => set("csvDelimiter", v as never)} />
+            <Select value={data.csvDelimiter} options={CSV_DELIMITERS} onValueChange={(v) => set("csvDelimiter", v as never)} />
           </Field>
           <Checkbox checked={data.bom} onChange={(v) => set("bom", v)}>Tambahkan BOM UTF-8 (agar Excel membaca huruf khusus)</Checkbox>
         </>
