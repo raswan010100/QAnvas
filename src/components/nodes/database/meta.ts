@@ -8,6 +8,14 @@ export const databaseMeta: NodeMeta<"database"> = {
   description: "Query & cek data",
   color: "#0d9488",
   icon: Database,
+  help: {
+    what: "Menjalankan query SQL ke MySQL, PostgreSQL, SQL Server, atau SQLite, lalu mengecek hasilnya.",
+    tips: [
+      "Tekan “Tes koneksi” dulu untuk memastikan isian koneksi benar.",
+      "“Hanya baca” aktif secara bawaan supaya data tidak berubah tanpa sengaja.",
+      "Simpan hasil query ke variabel untuk dibandingkan di kartu Verify.",
+    ],
+  },
   defaults: () => ({
     name: "Database", dbType: "mysql", host: "localhost", port: 3306, database: "", username: "", password: "",
     ssl: false, file: "", readOnly: true, saveAs: "none", fileName: "hasil-query", dest: "run", localPath: "",

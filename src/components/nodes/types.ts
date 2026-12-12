@@ -17,6 +17,8 @@ export interface NodeMeta<T extends NodeType> {
   description: string;
   color: string;
   icon: LucideIcon;
+  /** penjelasan singkat + tips, tampil di panel properti dan Panduan */
+  help: { what: string; tips: string[] };
   defaults: () => NodeDataMap[T];
   summary: (data: NodeDataMap[T]) => string;
 }

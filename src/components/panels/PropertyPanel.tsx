@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useEditor, useSelectedNode } from "@/stores/editor";
 import { problems } from "@/shared/validate";
 import type { NodeType } from "@/shared/types";
+import { CardHelp } from "./CardHelp";
 import { VariableHint } from "./VariableHint";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -42,6 +43,7 @@ export function PropertyPanel() {
       }}
     >
       <h2 className="mb-2.5 font-display text-[13px] font-semibold text-muted">{def.title}</h2>
+      <CardHelp key={`help-${node.type}`} type={node.type} />
       <Form key={node.id} nodeId={node.id} workflowId={workflowId} data={node.data} update={(fn) => updateNode(node.id, fn)} />
       {issues.length > 0 && (
         <ul className="mt-3.5 space-y-0.5 text-[12.5px] text-danger">

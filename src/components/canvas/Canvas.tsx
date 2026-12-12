@@ -14,7 +14,7 @@ type Drag =
   | { kind: "wire"; from: string };
 
 /** Kanvas: geser latar, pindahkan kartu, tarik kabel, dan terima kartu dari palet. */
-export function Canvas() {
+export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -121,6 +121,7 @@ export function Canvas() {
         ))}
       </div>
       {nodes.length === 0 && <div className="pointer-events-none absolute inset-0 grid place-items-center text-muted">Seret kartu dari kiri ke sini</div>}
+      {overlay}
     </main>
   );
 }

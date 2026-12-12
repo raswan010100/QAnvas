@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play } from "lucide-react";
+import { CircleHelp, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
@@ -11,7 +11,7 @@ import { ImportExportDialog, type DialogMode } from "./ImportExportDialog";
 const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Menyimpan…", saved: "Tersimpan", error: "Gagal simpan" };
 const headerInput = "min-h-9 rounded-lg border border-white/25 bg-white/10 px-2.5 text-white placeholder:text-white/60";
 
-export function Toolbar({ list, flush, run }: { list: WorkflowSummary[]; flush: () => Promise<void>; run: () => void }) {
+export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[]; flush: () => Promise<void>; run: () => void; onHelp: () => void }) {
   const router = useRouter();
   const workflow = useEditor((s) => s.workflow);
   const saveState = useEditor((s) => s.saveState);
@@ -58,13 +58,14 @@ export function Toolbar({ list, flush, run }: { list: WorkflowSummary[]; flush: 
           ))}
         </select>
         <input aria-label="Nama workflow" className={`${headerInput} w-52`} value={workflow.name} placeholder="Nama workflow" onChange={(e) => setName(e.target.value)} />
-        <span className="min-w-20 text-xs opacity-80">{SAVE_LABEL[saveState]}</span>
+        <span className="min-w-20 text-xs opacity-80" title="Perubahan disimpan otomatis">{SAVE_LABEL[saveState]}</span>
       </div>
-      <Button variant="onAccent" onClick={create}>+ Baru</Button>
-      <Button variant="onAccent" onClick={remove}>{confirmDelete ? "Klik lagi untuk hapus" : "Hapus"}</Button>
-      <Button variant="onAccent" onClick={() => setDialog("export")}>Export</Button>
-      <Button variant="onAccent" onClick={() => setDialog("import")}>Import</Button>
-      <Button variant="inverse" onClick={run} disabled={running}>
+      <Button variant="onAccent" onClick={onHelp} title="Cara memakai QA Flow"><CircleHelp className="size-4" />Panduan</Button>
+      <Button variant="onAccent" onClick={create} title="Buat workflow kosong baru">+ Baru</Button>
+      <Button variant="onAccent" onClick={remove} title="Hapus workflow ini (klik dua kali)">{confirmDelete ? "Klik lagi untuk hapus" : "Hapus"}</Button>
+      <Button variant="onAccent" onClick={() => setDialog("export")} title="Salin workflow sebagai JSON (tanpa password)">Export</Button>
+      <Button variant="onAccent" onClick={() => setDialog("import")} title="Tempel JSON workflow">Import</Button>
+      <Button variant="inverse" onClick={run} disabled={running} title="Simpan lalu jalankan workflow dari kartu Start">
         <Play className="size-4" />
         {running ? "Berjalan…" : "Jalankan"}
       </Button>

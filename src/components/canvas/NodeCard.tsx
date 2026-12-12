@@ -52,6 +52,7 @@ function Port({ side }: { side: "in" | "out" }) {
   return (
     <span
       data-port={side}
+      title={side === "out" ? "Tarik ke kartu lain untuk menyambung" : "Masukan dari kartu sebelumnya"}
       className={cn(
         "absolute top-[22px] size-4 cursor-crosshair rounded-full border-[2.5px] border-muted bg-panel hover:border-accent hover:bg-accent",
         side === "in" ? "-left-[9px]" : "-right-[9px]",

@@ -1,0 +1,92 @@
+"use client";
+import { NODE_METAS } from "@/components/nodes/metas";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import type { NodeType } from "@/shared/types";
+
+const STEPS = [
+  ["Tambah kartu", "Seret kartu dari daftar di kiri ke kanvas, atau klik dua kali kartu di daftar."],
+  ["Sambungkan", "Tarik dari titik bulat di kanan sebuah kartu ke kartu berikutnya. Run berjalan mengikuti kabel, dimulai dari kartu Start."],
+  ["Isi kartu", "Klik kartu untuk membuka isiannya di panel kanan. Tanda ⚠ di kartu berarti masih ada isian yang kurang."],
+  ["Jalankan", "Tekan tombol Jalankan. Prosesnya tampil di panel Log di bawah, dan setiap kartu berubah warna sesuai hasilnya."],
+  ["Lihat hasil", "Klik link /runs/… di log untuk membuka screenshot atau file hasil. Tab Variabel menampilkan nilai yang diambil."],
+];
+
+const STATUS: [string, string][] = [
+  ["border-warning", "Kuning: sedang berjalan"],
+  ["border-success", "Hijau: berhasil"],
+  ["border-danger", "Merah: gagal (penyebabnya ada di log)"],
+];
+
+const SHORTCUTS: [string, string][] = [
+  ["Geser kanvas", "seret area kosong"],
+  ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
+  ["Hapus sambungan", "klik kabelnya"],
+  ["Simpan", "otomatis setiap ada perubahan"],
+];
+
+function Heading({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-2 mt-5 font-display text-sm font-semibold first:mt-0">{children}</h3>;
+}
+
+/** Panduan lengkap: langkah awal, penjelasan kartu, variabel, status, dan pintasan. */
+export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title="Panduan QA Flow" footer={<Button variant="primary" onClick={onClose}>Mengerti</Button>}>
+      <div className="min-h-0 overflow-auto pr-1 text-[13px] leading-relaxed">
+        <p className="text-muted">
+          QA Flow menyusun pengujian sebagai rangkaian kartu: buka halaman web, isi form, ambil data dari file atau database, lalu cek apakah hasilnya sesuai.
+        </p>
+
+        <Heading>Mulai cepat</Heading>
+        <ol className="space-y-2">
+          {STEPS.map(([title, text], i) => (
+            <li key={title} className="flex gap-2.5">
+              <span className="grid size-6 flex-none place-items-center rounded-full bg-accent text-xs font-semibold text-white">{i + 1}</span>
+              <span><b>{title}.</b> {text}</span>
+            </li>
+          ))}
+        </ol>
+
+        <Heading>Jenis kartu</Heading>
+        <ul className="space-y-2">
+          {(Object.keys(NODE_METAS) as NodeType[]).map((t) => {
+            const m = NODE_METAS[t];
+            const Icon = m.icon;
+            return (
+              <li key={t} className="flex gap-2.5">
+                <span className="grid size-7 flex-none place-items-center rounded-lg text-white" style={{ background: m.color }}><Icon className="size-4" /></span>
+                <span><b>{m.title}</b>: {m.help.what}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <Heading>Variabel: membandingkan data antar sumber</Heading>
+        <p>
+          Kartu Skenario (“Ambil nilai”), Database (“Simpan hasil ke variabel”), dan Baca File menyimpan nilai ke variabel. Pakai nilainya di kartu mana pun dengan
+          menulis <code className="rounded bg-canvas px-1 font-mono">{"{{nama_variabel}}"}</code>, misalnya di kartu Verify:
+        </p>
+        <pre className="mt-2 overflow-auto rounded-lg bg-canvas p-2.5 font-mono text-xs">{"{{total_ui}}  sama dengan  {{total_file}}"}</pre>
+        <p className="mt-2 text-muted">Setelah run, nama variabel muncul sebagai tombol di panel kartu. Klik tombol itu untuk menyisipkannya ke kolom yang sedang aktif.</p>
+
+        <Heading>Warna kartu saat run</Heading>
+        <ul className="space-y-1.5">
+          {STATUS.map(([cls, label]) => (
+            <li key={label} className="flex items-center gap-2"><span className={`h-4 w-7 rounded border-2 bg-panel ${cls}`} />{label}</li>
+          ))}
+          <li className="flex items-center gap-2"><span className="w-7 text-center text-danger">⚠</span>Isian kartu belum lengkap, run akan berhenti di kartu ini</li>
+        </ul>
+
+        <Heading>Pintasan</Heading>
+        <table className="w-full text-left">
+          <tbody>
+            {SHORTCUTS.map(([a, b]) => (
+              <tr key={a} className="border-b border-line last:border-0"><td className="py-1 pr-3 font-medium">{a}</td><td className="py-1 text-muted">{b}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Dialog>
+  );
+}

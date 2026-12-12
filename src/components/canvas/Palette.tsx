@@ -20,6 +20,7 @@ export function Palette() {
           <div
             key={type}
             draggable
+            title={m.help.what}
             onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, type)}
             onDoubleClick={() => addNode(type, { x: 60 - pan.x + Math.random() * 80, y: 60 - pan.y + Math.random() * 80 })}
             className="mb-2 flex cursor-grab select-none items-center gap-2.5 rounded-xl border border-line bg-canvas p-2.5 hover:border-accent/50 max-[900px]:mb-0 max-[900px]:flex-none"
