@@ -194,6 +194,8 @@ Selain hasil Database, jenis ini juga menerima tabel dari Skenario (*Ambil tabel
 
 ### Database
 
+Untuk mencoba di Mac, folder [`test-db/`](test-db/README.md) berisi skrip pemasangan PostgreSQL dan MySQL lewat Homebrew, data contoh, dan workflow siap Import.
+
 Menjalankan query berurutan ke **MySQL / MariaDB**, **PostgreSQL**, **SQL Server**, atau **SQLite**. Kartu ini cocok untuk menyiapkan data uji, membersihkannya, atau memastikan data di database sudah benar setelah skenario dijalankan.
 
 - **Koneksi:** host, port, nama database, username, password, dan SSL. Untuk SQLite cukup path file. Tombol **Tes koneksi** langsung menampilkan versi server, atau pesan error yang jelas kalau gagal.

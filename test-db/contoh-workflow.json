@@ -1,0 +1,197 @@
+{
+  "name": "Tes DB lokal",
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "start",
+      "position": {
+        "x": 40,
+        "y": 160
+      },
+      "data": {
+        "name": "Start"
+      }
+    },
+    {
+      "id": "n2",
+      "type": "database",
+      "position": {
+        "x": 320,
+        "y": 80
+      },
+      "data": {
+        "name": "PostgreSQL lokal",
+        "dbType": "postgres",
+        "host": "127.0.0.1",
+        "port": 5432,
+        "database": "qa_test",
+        "username": "qa_tester",
+        "password": "qa_rahasia",
+        "ssl": false,
+        "file": "",
+        "readOnly": true,
+        "saveAs": "none",
+        "fileName": "hasil-query",
+        "dest": "run",
+        "localPath": "",
+        "queries": [
+          {
+            "sql": "SELECT no_rekening, nama, cabang, saldo FROM nasabah WHERE status = 'AKTIF' ORDER BY id",
+            "check": "rowsEq",
+            "column": "",
+            "expect": "8",
+            "saveVar": "nasabah_pg",
+            "saveMode": "table",
+            "saveColumn": ""
+          },
+          {
+            "sql": "SELECT count(*) AS jumlah FROM transaksi WHERE status = 'SUKSES'",
+            "check": "none",
+            "column": "",
+            "expect": "",
+            "saveVar": "sukses_pg",
+            "saveMode": "value",
+            "saveColumn": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "n3",
+      "type": "database",
+      "position": {
+        "x": 320,
+        "y": 260
+      },
+      "data": {
+        "name": "MySQL lokal",
+        "dbType": "mysql",
+        "host": "127.0.0.1",
+        "port": 3306,
+        "database": "qa_test",
+        "username": "qa_tester",
+        "password": "qa_rahasia",
+        "ssl": false,
+        "file": "",
+        "readOnly": true,
+        "saveAs": "none",
+        "fileName": "hasil-query",
+        "dest": "run",
+        "localPath": "",
+        "queries": [
+          {
+            "sql": "SELECT count(*) AS jumlah FROM transaksi WHERE status = 'SUKSES'",
+            "check": "none",
+            "column": "",
+            "expect": "",
+            "saveVar": "sukses_my",
+            "saveMode": "value",
+            "saveColumn": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "n4",
+      "type": "verify",
+      "position": {
+        "x": 600,
+        "y": 160
+      },
+      "data": {
+        "name": "Bandingkan PG vs MySQL",
+        "combine": "all",
+        "onFail": "stop",
+        "conditions": [
+          {
+            "left": "{{sukses_pg}}",
+            "op": "eq",
+            "right": "{{sukses_my}}",
+            "trim": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "n5",
+      "type": "generate",
+      "position": {
+        "x": 880,
+        "y": 160
+      },
+      "data": {
+        "name": "File transfer dari DB",
+        "format": "csv",
+        "fileName": "transfer-uji",
+        "mode": "columns",
+        "rows": 10,
+        "rowsMode": "var",
+        "rowsFrom": "nasabah_pg",
+        "whenShort": "blank",
+        "seed": "2026",
+        "badPct": 0,
+        "csvDelimiter": "|",
+        "header": true,
+        "bom": false,
+        "sheetName": "Data",
+        "pdfTitle": "",
+        "manual": "",
+        "dest": "run",
+        "localPath": "",
+        "columns": [
+          {
+            "name": "REKENING",
+            "kind": "var",
+            "varName": "nasabah_pg",
+            "varColumn": "no_rekening"
+          },
+          {
+            "name": "NAMA",
+            "kind": "var",
+            "varName": "nasabah_pg",
+            "varColumn": "nama"
+          },
+          {
+            "name": "NOMINAL",
+            "kind": "number",
+            "min": 10000,
+            "max": 500000,
+            "dec": 0
+          },
+          {
+            "name": "REF",
+            "kind": "pattern",
+            "value": "L00003{acak:13}"
+          },
+          {
+            "name": "KETERANGAN",
+            "kind": "pattern",
+            "value": "TRF-{nasabah_pg.cabang}-{urut:4}"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "from": "n1",
+      "to": "n3"
+    },
+    {
+      "from": "n2",
+      "to": "n4"
+    },
+    {
+      "from": "n3",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "to": "n5"
+    }
+  ]
+}
