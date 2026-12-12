@@ -64,7 +64,7 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
               <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)}>
                 <Input className="font-semibold" value={c.name} placeholder="nama kolom" aria-label="Nama kolom" onChange={(e) => cols.edit(i, { name: e.target.value })} />
                 <Select value={c.kind} options={COLUMN_KINDS} onValueChange={(v) => cols.edit(i, { kind: v as ColumnKind })} aria-label="Jenis isi" />
-                <ColumnFields col={c} edit={(patch) => cols.edit(i, patch)} />
+                <ColumnFields col={c} previous={data.columns.slice(0, i).map((x) => x.name)} edit={(patch) => cols.edit(i, patch)} />
               </ItemCard>
             ))}
             <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "fixed", value: "" })}>+ Kolom</Button>

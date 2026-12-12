@@ -1,0 +1,92 @@
+"use client";
+import { useMemo, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { PATTERN_TOKENS, parsePattern, samplePattern } from "@/shared/pattern";
+import { Input } from "@/components/ui/input";
+
+/**
+ * Isian kolom jenis Pola: input + contoh hasil langsung + tabel penjelasan token.
+ * Klik token di tabel untuk menyisipkannya di posisi kursor.
+ */
+export function PatternField({ value, columns, onChange }: { value: string; columns: string[]; onChange: (v: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [seed, setSeed] = useState(0); // naikkan untuk mengacak ulang contoh
+  // daftar kolom dijadikan teks supaya contoh tidak berubah setiap kali form dirender ulang
+  const columnsKey = columns.join("\u0000");
+  const { tokens, errors } = useMemo(() => parsePattern(value, columnsKey ? columnsKey.split("\u0000") : []), [value, columnsKey]);
+  const samples = useMemo(
+    () => (errors.length || !value ? [] : [0, 1].map((row) => samplePattern(tokens, row))),
+    // seed sengaja ikut: tombol "acak ulang" menaikkannya untuk membuat contoh baru
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tokens, errors, value, seed],
+  );
+
+  function insert(text: string) {
+    const el = input.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? start;
+    onChange(value.slice(0, start) + text + value.slice(end));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + text.length, start + text.length);
+    });
+  }
+
+  return (
+    <>
+      <Input ref={input} mono value={value} placeholder="L00003{acak:13}" aria-label="Pola" onChange={(e) => onChange(e.target.value)} />
+
+      <div className="rounded-lg bg-panel px-2.5 py-1.5 text-xs">
+        {errors.length ? (
+          <span className="text-danger">{errors[0]}</span>
+        ) : samples.length ? (
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <span className="text-muted">Contoh hasil:</span>
+              {samples.map((s, i) => <code key={i} className="block truncate font-mono text-ink" title={s}>{s}</code>)}
+            </div>
+            <button type="button" onClick={() => setSeed(seed + 1)} className="text-muted hover:text-accent" title="Acak ulang contoh" aria-label="Acak ulang contoh">
+              <RefreshCw className="size-3.5" />
+            </button>
+          </div>
+        ) : (
+          <span className="text-muted">Tulis teks tetap lalu tambahkan token, misalnya L00003{"{acak:13}"}.</span>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-line text-xs">
+        <div className="bg-panel px-2.5 py-1.5 font-medium text-muted">Token yang bisa dipakai (klik untuk menyisipkan)</div>
+        <table className="w-full table-fixed border-collapse">
+          <thead>
+            <tr className="border-y border-line bg-panel/60 text-left text-[11px] text-muted">
+              <th className="w-[38%] px-2.5 py-1 font-medium">Token</th>
+              <th className="px-2 py-1 font-medium">Hasil</th>
+            </tr>
+          </thead>
+          <tbody>
+            {PATTERN_TOKENS.map((t) => (
+              <tr key={t.token} className="border-b border-line align-top last:border-0">
+                <td className="break-words px-2.5 py-1.5">
+                  {t.insert ? (
+                    <button type="button" onClick={() => insert(t.insert)} className="rounded bg-accent/10 px-1 text-left font-mono text-accent hover:bg-accent/20" title={`Sisipkan ${t.insert}`}>
+                      {t.token}
+                    </button>
+                  ) : (
+                    <span className="px-1 font-mono text-ink">{t.token}</span>
+                  )}
+                </td>
+                <td className="px-2 py-1.5">
+                  {t.desc}
+                  <span className="mt-0.5 block break-all font-mono text-muted">{t.example[0]} → {t.example[1]}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="border-t border-line bg-panel px-2.5 py-1.5 text-muted">
+          N = jumlah karakter (1–100). Contoh gabungan: <code className="font-mono text-ink">{"L{urut:5}{alnum:13}"}</code>
+        </div>
+      </div>
+    </>
+  );
+}

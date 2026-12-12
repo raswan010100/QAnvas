@@ -3,19 +3,22 @@
 
 export const MAX_TOKEN_LENGTH = 100;
 
-/** Daftar token untuk bantuan di UI dan README. */
-export const PATTERN_TOKENS: { token: string; desc: string; example: string }[] = [
-  { token: "{acak:N}", desc: "N digit angka acak", example: "{acak:4} → 0471" },
-  { token: "{huruf:N}", desc: "N huruf besar acak", example: "{huruf:3} → QKD" },
-  { token: "{kecil:N}", desc: "N huruf kecil acak", example: "{kecil:3} → mxa" },
-  { token: "{alnum:N}", desc: "N huruf besar + angka acak", example: "{alnum:6} → 7KQ2ZD" },
-  { token: "{hex:N}", desc: "N karakter heksadesimal", example: "{hex:8} → 9f3a0c1e" },
-  { token: "{urut}", desc: "nomor urut baris", example: "1, 2, 3, …" },
-  { token: "{urut:N}", desc: "nomor urut diisi nol sampai N digit", example: "{urut:5} → 00001" },
-  { token: "{angka:min-max}", desc: "angka acak dalam rentang", example: "{angka:1-31} → 17" },
-  { token: "{pilih:A|B|C}", desc: "salah satu pilihan", example: "{pilih:L|P} → P" },
-  { token: "{tahun} {bulan} {hari}", desc: "tanggal hari ini", example: "2026, 12, 07" },
-  { token: "{nama kolom}", desc: "nilai kolom sebelumnya di baris yang sama", example: "{id} → 1001" },
+/**
+ * Daftar token untuk bantuan di UI dan README.
+ * insert = teks yang disisipkan saat token diklik; example = contoh pola dan hasilnya.
+ */
+export const PATTERN_TOKENS: { token: string; desc: string; insert: string; example: [string, string] }[] = [
+  { token: "{acak:N}", desc: "N digit angka acak", insert: "{acak:4}", example: ["{acak:4}", "0471"] },
+  { token: "{huruf:N}", desc: "N huruf besar acak", insert: "{huruf:3}", example: ["{huruf:3}", "QKD"] },
+  { token: "{kecil:N}", desc: "N huruf kecil acak", insert: "{kecil:3}", example: ["{kecil:3}", "mxa"] },
+  { token: "{alnum:N}", desc: "N huruf besar + angka acak", insert: "{alnum:6}", example: ["{alnum:6}", "7KQ2ZD"] },
+  { token: "{hex:N}", desc: "N karakter heksadesimal (0–9, a–f)", insert: "{hex:8}", example: ["{hex:8}", "9f3a0c1e"] },
+  { token: "{urut:N}", desc: "nomor urut baris, diisi nol sampai N digit", insert: "{urut:5}", example: ["{urut:5}", "00001, 00002, …"] },
+  { token: "{urut}", desc: "nomor urut baris tanpa nol di depan", insert: "{urut}", example: ["{urut}", "1, 2, 3, …"] },
+  { token: "{angka:min-max}", desc: "angka acak dalam rentang min sampai max", insert: "{angka:1-31}", example: ["{angka:1-31}", "17"] },
+  { token: "{pilih:A|B|C}", desc: "salah satu pilihan, dipisah tanda |", insert: "{pilih:A|B}", example: ["{pilih:L|P}", "P"] },
+  { token: "{tahun} {bulan} {hari}", desc: "tanggal hari ini", insert: "{tahun}{bulan}{hari}", example: ["{tahun}-{bulan}", "2026-12"] },
+  { token: "{nama kolom}", desc: "nilai kolom lain (yang posisinya di atas) di baris yang sama", insert: "", example: ["{id}", "1001"] },
 ];
 
 export type PatternToken =
@@ -83,4 +86,33 @@ export function parsePattern(pattern: string, columns: string[] = []): { tokens:
   }
   if (last < pattern.length) tokens.push({ type: "text", value: pattern.slice(last) });
   return { tokens, errors };
+}
+
+// ---------- contoh hasil untuk UI (acak biasa, bukan seed) ----------
+const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+const DIGITS = "0123456789", UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", LOWER = "abcdefghijklmnopqrstuvwxyz";
+
+/** Satu contoh nilai dari pola, untuk ditampilkan di form. Rujukan kolom ditampilkan sebagai ‹nama›. */
+export function samplePattern(tokens: PatternToken[], row = 0): string {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return tokens
+    .map((t) => {
+      switch (t.type) {
+        case "text": return t.value;
+        case "digits": return pick(DIGITS, t.length);
+        case "upper": return pick(UPPER, t.length);
+        case "lower": return pick(LOWER, t.length);
+        case "alnum": return pick(UPPER + DIGITS, t.length);
+        case "hex": return pick("0123456789abcdef", t.length);
+        case "seq": return String(row + 1).padStart(t.pad, "0");
+        case "range": return String(t.min + Math.floor(Math.random() * (t.max - t.min + 1)));
+        case "pick": return t.options[Math.floor(Math.random() * t.options.length)];
+        case "year": return String(now.getFullYear());
+        case "month": return two(now.getMonth() + 1);
+        case "day": return two(now.getDate());
+        case "column": return `‹${t.name}›`;
+      }
+    })
+    .join("");
 }
