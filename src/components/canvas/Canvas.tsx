@@ -175,7 +175,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   return (
     <main
       ref={ref}
-      className={cn("canvas-grid relative col-start-2 row-start-1 overflow-hidden max-[900px]:col-start-1 max-[900px]:row-start-auto", panning ? "cursor-grabbing" : "cursor-grab")}
+      className={cn("canvas-grid relative col-start-2 row-start-1 overflow-clip max-[900px]:col-start-1 max-[900px]:row-start-auto", panning ? "cursor-grabbing" : "cursor-grab")}
       // titik latar ikut bergeser dan membesar/mengecil
       style={{ backgroundSize: `${22 * zoom}px ${22 * zoom}px`, backgroundPosition: `${pan.x}px ${pan.y}px` }}
       onPointerDown={onPointerDown}

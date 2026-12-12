@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
-/* Warna dasar. Mode gelap mengikuti pengaturan sistem. */
+/* Warna dasar. Tema dipilih lewat menu di toolbar (atribut data-theme di <html>):
+   "light" / "dark", atau tanpa atribut = mengikuti pengaturan sistem. */
 :root {
+  color-scheme: light;
   --bg: #eef2ff;
   --canvas: #f7f8fc;
   --panel: #ffffff;
@@ -13,8 +15,18 @@
   --success: #0e9f6e;
   --warning: #f5b400;
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0d18;
+  --canvas: #0f1322;
+  --panel: #141a2c;
+  --ink: #e8ebf5;
+  --muted: #8d96ad;
+  --line: #252d45;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #0a0d18;
     --canvas: #0f1322;
     --panel: #141a2c;

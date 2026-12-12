@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
 import type { WorkflowSummary } from "@/shared/types";
 import { ImportExportDialog, type DialogMode } from "./ImportExportDialog";
+import { ThemeMenu } from "./ThemeMenu";
 
 const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Menyimpan…", saved: "Tersimpan", error: "Gagal simpan" };
 const headerInput = "min-h-9 rounded-lg border border-white/25 bg-white/10 px-2.5 text-white placeholder:text-white/60";
@@ -65,6 +66,7 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
       <Button variant="onAccent" onClick={remove} title="Hapus workflow ini (klik dua kali)">{confirmDelete ? "Klik lagi untuk hapus" : "Hapus"}</Button>
       <Button variant="onAccent" onClick={() => setDialog("export")} title="Salin workflow sebagai JSON (tanpa password)">Export</Button>
       <Button variant="onAccent" onClick={() => setDialog("import")} title="Tempel JSON workflow">Import</Button>
+      <ThemeMenu />
       <Button variant="inverse" onClick={run} disabled={running} title="Simpan lalu jalankan workflow dari kartu Start">
         <Play className="size-4" />
         {running ? "Berjalan…" : "Jalankan"}

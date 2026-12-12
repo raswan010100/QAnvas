@@ -26,6 +26,7 @@ const SHORTCUTS: [string, string][] = [
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
   ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],
   ["Perkecil panel kiri / kanan", "tombol panel di pojok atas daftar kartu atau panel properti; klik lagi untuk membuka"],
+  ["Mode terang / gelap", "tombol ikon matahari / bulan / monitor di toolbar"],
   ["Simpan", "otomatis setiap ada perubahan"],
 ];
 
