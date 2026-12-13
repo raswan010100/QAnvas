@@ -138,6 +138,10 @@ export interface ScenarioStep {
   prop?: string;
   attr?: string;
   var?: string;
+  /** screenshot setelah langkah ini: layar terlihat, satu halaman penuh, atau elemen XPath saja */
+  shot?: "" | "screen" | "full" | "element";
+  /** keterangan screenshot di report (kosong = nama langkah) */
+  shotLabel?: string;
 }
 export interface ScenarioData {
   name: string;

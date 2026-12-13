@@ -33,13 +33,14 @@ export function ScenarioForm({ data, update }: NodeFormProps<"scenario">) {
           <Hint>Jendela browser muncul di komputer yang menjalankan QAnvas (npm run dev), dan elemen yang sedang diproses diberi sorotan.</Hint>
         </>
       )}
-      <Field label="Screenshot">
+      <Field label="Screenshot otomatis">
         <Select
           value={data.shots ?? "end"}
           options={{ end: "Di akhir skenario (dan saat gagal)", each: "Setiap langkah (dan saat gagal)", fail: "Hanya saat gagal" }}
           onValueChange={(v) => update((d) => void (d.shots = v as typeof d.shots))}
         />
       </Field>
+      <Hint>Screenshot untuk langkah tertentu saja bisa dipilih di setiap langkah (“Screenshot setelah langkah ini”).</Hint>
       <Section title="Langkah">
         {data.steps.map((s, i) => (
           <ItemCard key={i} title={`#${i + 1}`} accent={scenarioMeta.color} onMove={(dir) => steps.move(i, dir)} onRemove={() => steps.remove(i)}>

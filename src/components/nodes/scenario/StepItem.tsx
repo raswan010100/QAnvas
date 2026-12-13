@@ -38,6 +38,23 @@ export function StepItem({ step, edit }: { step: ScenarioStep; edit: (patch: Par
           <Input value={step.attr || ""} placeholder="misal href" onChange={(e) => edit({ attr: e.target.value })} />
         </ItemField>
       )}
+      <ItemField label="Screenshot setelah langkah ini">
+        <Select
+          value={step.shot ?? ""}
+          options={{
+            "": "Tidak",
+            screen: "Layar yang terlihat",
+            full: "Satu halaman penuh",
+            ...(NEEDS_XPATH.includes(a) ? { element: "Elemen ini saja" } : {}),
+          }}
+          onValueChange={(v) => edit({ shot: v as ScenarioStep["shot"] })}
+        />
+      </ItemField>
+      {step.shot && (
+        <ItemField label="Keterangan screenshot di report (opsional)">
+          <Input value={step.shotLabel ?? ""} placeholder="kosong = nama langkah, misal Halaman setelah login" onChange={(e) => edit({ shotLabel: e.target.value })} />
+        </ItemField>
+      )}
       {(NEEDS_VAR.includes(a) || a === "download") && (
         <ItemField label={a === "download" ? "Simpan nama file ke variabel (opsional)" : "Simpan ke variabel"}>
           <Input value={step.var || ""} placeholder="misal harga_ui" onChange={(e) => edit({ var: e.target.value })} />

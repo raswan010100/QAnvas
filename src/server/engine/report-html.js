@@ -209,7 +209,8 @@ table.grid { width:100%; border-collapse: collapse; font-size: 13px; }
 .error { background:#fdf1f3; border:1px solid #f6c5cf; color:#8f1d31; border-radius:8px; padding:8px 10px; margin: 6px 0; word-break: break-word; }
 .shots { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .shots figure { margin:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background: var(--bg); break-inside: avoid; }
-.shots img { display:block; width:100%; height:auto; }
+.shots img { display:block; width:auto; max-width:100%; height:auto; margin:0 auto; }
+.shots figure { display:flex; flex-direction:column; justify-content:space-between; }
 .shots figcaption { padding: 6px 10px; font-size: 12.5px; color: var(--muted); background:#fff; border-top:1px solid var(--line); }
 details { margin-top: 10px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 pre.log { background:#0f1322; color:#d6dbea; border-radius:8px; padding:10px 12px; font: 12px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; }

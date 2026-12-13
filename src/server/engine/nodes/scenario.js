@@ -52,10 +52,13 @@ export default async function scenario(node, ctx, shared) {
   // screenshot: "end" = di akhir (bawaan), "each" = setelah setiap langkah, "fail" = hanya saat gagal
   const mode = d.shots || 'end';
   const shots = [];
-  const shot = async (name, label, fullPage = true) => {
+  /** how: true = satu halaman penuh, false = layar yang terlihat, Locator = elemen itu saja */
+  const shot = async (name, label, how = true) => {
     // sorotan elemen (saat browser ditampilkan) tidak ikut masuk screenshot
     if (show) await page.hideHighlight().catch(() => {});
-    const ok = await page.screenshot({ path: path.join(ctx.runDir, name), fullPage }).then(() => true, () => false);
+    const file = path.join(ctx.runDir, name);
+    const take = typeof how === 'boolean' ? page.screenshot({ path: file, fullPage: how }) : how.screenshot({ path: file });
+    const ok = await take.then(() => true, () => false);
     if (ok) {
       shots.push({ file: name, label });
       ctx.report?.({ shots });
@@ -168,7 +171,16 @@ export default async function scenario(node, ctx, shared) {
       // nilai yang diketik tidak ditulis ke log (bisa berisi password)
       const detail = s.action === 'type' ? `(${s.value.length} karakter)` : s.action === 'open' || s.action === 'wait' || s.action === 'assertText' ? s.value : s.action === 'get' ? `[${GET_PROPS[s.prop || 'text']}${s.prop === 'attr' ? ' ' + s.attr : ''}] ${extra}` : extra;
       ctx.log('ok', `  ${i + 1}. ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd());
-      if (mode === 'each') await shot(`${node.id}-langkah-${i + 1}.png`, `Langkah ${i + 1}: ${ACTIONS[s.action]} ${s.xpath || ''}`.trim(), false);
+      // screenshot per langkah (pilihan di langkah), atau semua langkah kalau mode kartu "Setiap langkah"
+      const want = s.shot || (mode === 'each' ? 'screen' : '');
+      if (want) {
+        const name = `${node.id}-langkah-${i + 1}.png`;
+        const label = s.shotLabel?.trim() || `Langkah ${i + 1}: ${ACTIONS[s.action]} ${s.xpath || ''}`.trim();
+        const how = want === 'full' ? true : want === 'element' && loc ? loc : false;
+        if (want === 'element' && !loc) ctx.log('warn', `     langkah ini tidak punya elemen, screenshot diambil dari layar`);
+        await shot(name, label, how);
+        if (s.shot) ctx.log('info', `     Screenshot: /runs/${ctx.runId}/${name}`);
+      }
     }
     if (mode !== 'fail') {
       const file = `${node.id}.png`;
