@@ -12,7 +12,9 @@ export function toCsv({ headers, rows }, d) {
   const sep = d.csvDelimiter === 'tab' ? '\t' : [';', '|'].includes(d.csvDelimiter) ? d.csvDelimiter : ',';
   const cell = (v) => {
     const s = String(v ?? '');
-    return s.includes(sep) || /["\n\r]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    // kutip hanya kalau perlu (berisi pemisah, kutip, atau baris baru); spasi di awal/akhir dibiarkan
+    // apa adanya supaya kolom berlebar tetap (format |kanan:N) tidak berubah jadi "teks   "
+    return s.includes(sep) || /["\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = rows.map((r) => r.map(cell).join(sep));
   if (d.header !== false) lines.unshift(headers.map(cell).join(sep));

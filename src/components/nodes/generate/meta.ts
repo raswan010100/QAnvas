@@ -14,6 +14,7 @@ export const generateMeta: NodeMeta<"generate"> = {
       "Pola menggabungkan teks tetap dengan token, misalnya L00003{acak:13}.",
       "Data dari kartu sebelumnya: simpan hasil query ke variabel (“Seluruh tabel”), lalu pakai jenis kolom “Dari variabel” atau tombol “Petakan dari variabel”. Baris ke-1 file diisi baris ke-1 data, dan seterusnya.",
       "Di Pola, {variabel.kolom} mengambil nilai variabel di baris yang sama, misalnya TRF-{nasabah.no_rekening}.",
+      "Format nilai: klik “+ Tambah format” di kolom, atau tulis di token Pola setelah |, misalnya {nasabah.saldo|desimal:2|pad:14} → 00000007500000.",
       "Isi Seed supaya data yang sama terulang di setiap run.",
       "Tekan “Pratinjau data” untuk melihat hasilnya sebelum run.",
     ],

@@ -169,6 +169,13 @@ const rules: Rules = {
     return p;
   },
 
+  report(d) {
+    const p: string[] = [];
+    if (!d.html && !d.pdf) p.push("pilih minimal satu format (HTML atau PDF)");
+    if (blank(d.fileName)) p.push("nama file kosong");
+    else if (/[\\/:*?"<>|]/.test(d.fileName)) p.push('nama file tidak boleh berisi \\ / : * ? " < > |');
+    return p;
+  },
   job(d) {
     const p: string[] = [];
     if (blank(d.host)) p.push("host kosong");

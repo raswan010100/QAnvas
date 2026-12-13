@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Hint, Row, Section } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
-import { ItemCard } from "@/components/ui/item-card";
+import { ItemCard, ItemField } from "@/components/ui/item-card";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { DestinationFields } from "../shared/DestinationFields";
@@ -13,6 +13,7 @@ import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { ColumnFields } from "./ColumnFields";
 import { DataPreview } from "./DataPreview";
+import { ColumnFormat } from "./ColumnFormat";
 import { MapFromVariable } from "./MapFromVariable";
 import { generateMeta } from "./meta";
 import { useTableVars } from "./vars";
@@ -108,9 +109,14 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
             <Hint>Seed yang sama = data yang sama setiap run. Negatif % = persentase baris yang salah satu nilainya dirusak (kosong, teks sangat panjang, karakter aneh) untuk menguji validasi.</Hint>
             {data.columns.map((c, i) => (
               <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)}>
-                <Input className="font-semibold" value={c.name} placeholder="nama kolom" aria-label="Nama kolom" onChange={(e) => cols.edit(i, { name: e.target.value })} />
-                <Select value={c.kind} options={COLUMN_KINDS} onValueChange={(v) => cols.edit(i, { kind: v as ColumnKind })} aria-label="Jenis isi" />
+                <ItemField label="Nama kolom (judul di file)">
+                  <Input className="font-semibold" value={c.name} placeholder="misal no_rekening" onChange={(e) => cols.edit(i, { name: e.target.value })} />
+                </ItemField>
+                <ItemField label="Jenis isi">
+                  <Select value={c.kind} options={COLUMN_KINDS} onValueChange={(v) => cols.edit(i, { kind: v as ColumnKind })} />
+                </ItemField>
                 <ColumnFields col={c} previous={data.columns.slice(0, i).map((x) => x.name)} edit={(patch) => cols.edit(i, patch)} />
+                {c.kind !== "pattern" && c.kind !== "date" && <ColumnFormat col={c} edit={(patch) => cols.edit(i, patch)} />}
               </ItemCard>
             ))}
             <div className="flex flex-wrap gap-2">

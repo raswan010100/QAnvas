@@ -4,6 +4,7 @@ import { Faker, id_ID, en, base } from '@faker-js/faker';
 import { DATE_FORMATS } from '@/shared/constants';
 import { parsePattern } from '@/shared/pattern';
 import { columnIndex, toRowTable } from '@/shared/table';
+import { applyFormat, formatSteps } from '@/shared/format';
 import { typeOf } from './vars.js';
 
 // Pembuat nilai untuk jenis "Data acak realistis" (labelnya ada di shared/constants FAKE_TYPES)
@@ -45,27 +46,45 @@ function formatDate(d, fmt) {
 function renderPattern(tokens, { f, row, now, rec, fromVar }) {
   return tokens
     .map((t) => {
-      switch (t.type) {
-        case 'text': return t.value;
-        case 'digits': return f.string.numeric({ length: t.length, allowLeadingZeros: true });
-        case 'upper': return f.string.alpha({ length: t.length, casing: 'upper' });
-        case 'lower': return f.string.alpha({ length: t.length, casing: 'lower' });
-        case 'alnum': return f.string.alphanumeric({ length: t.length, casing: 'upper' });
-        case 'hex': return f.string.hexadecimal({ length: t.length, casing: 'lower', prefix: '' });
-        case 'seq': return String(row + 1).padStart(t.pad, '0');
-        case 'range': return String(f.number.int({ min: t.min, max: t.max }));
-        case 'pick': return f.helpers.arrayElement(t.options);
-        case 'year': return String(now.getFullYear());
-        case 'month': return pad(now.getMonth() + 1);
-        case 'day': return pad(now.getDate());
-        case 'column': return toText(rec[t.name]);
-        case 'varcol': return toText(fromVar(t.name, t.idx, row, t.column));
-        default: return '';
-      }
+      const raw = tokenValue(t, { f, row, now, rec, fromVar });
+      return toText(t.fmt?.length && !isPlaceholder(raw) ? applyFormat(raw, t.fmt) : raw);
     })
     .join('');
 }
-const toText = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+/** Contoh ‹nama.kolom #1› di pratinjau (variabel belum ada): tidak ikut diformat. */
+const isPlaceholder = (v) => typeof v === 'string' && v.startsWith('‹') && v.endsWith('›');
+
+/** Nilai mentah satu token (sebelum format). */
+function tokenValue(t, { f, row, now, rec, fromVar }) {
+  switch (t.type) {
+    case 'text': return t.value;
+    case 'digits': return f.string.numeric({ length: t.length, allowLeadingZeros: true });
+    case 'upper': return f.string.alpha({ length: t.length, casing: 'upper' });
+    case 'lower': return f.string.alpha({ length: t.length, casing: 'lower' });
+    case 'alnum': return f.string.alphanumeric({ length: t.length, casing: 'upper' });
+    case 'hex': return f.string.hexadecimal({ length: t.length, casing: 'lower', prefix: '' });
+    case 'seq': return String(row + 1).padStart(t.pad, '0');
+    case 'range': return String(f.number.int({ min: t.min, max: t.max }));
+    case 'pick': return f.helpers.arrayElement(t.options);
+    case 'year': return String(now.getFullYear());
+    case 'month': return pad(now.getMonth() + 1);
+    case 'day': return pad(now.getDate());
+    case 'column': return rec[t.name];
+    case 'varcol': return fromVar(t.name, t.idx, row, t.column);
+    default: return '';
+  }
+}
+
+/** Nilai apa pun → teks di file. Tanggal dari database ditulis YYYY-MM-DD (plus jam kalau ada). */
+const toText = (v) => {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) {
+    const d = `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
+    return v.getHours() || v.getMinutes() || v.getSeconds() ? `${d} ${pad(v.getHours())}:${pad(v.getMinutes())}:${pad(v.getSeconds())}` : d;
+  }
+  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+};
 
 /** Ubah teks seed jadi angka. Seed kosong = acak, tapi tetap dicatat agar bisa diulang. */
 export function seedNumber(seed) {
@@ -231,10 +250,14 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
     return v === null || v === undefined ? '' : v;
   };
 
+  // format kolom (panel "Format nilai"); kolom Pola memakai format di dalam tokennya
+  const fmts = cols.map((c) => (c.kind === 'pattern' ? [] : formatSteps(c.fmt)));
+
   for (let r = 0; r < count; r++) {
     const rec = {};
     const row = cols.map((c, ci) => {
       let v;
+      try {
       switch (c.kind) {
         case 'fixed':
           v = c.value ?? '';
@@ -260,11 +283,9 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
           v = formatDate(f.date.between({ from: Math.min(from, to), to: Math.max(from, to) }), c.format || DATE_FORMATS[0]);
           break;
         }
-        case 'var': {
-          const x = fromVar(c.varName, varIdx[ci], r, c.varColumn);
-          v = x !== null && typeof x === 'object' ? JSON.stringify(x) : x;
+        case 'var':
+          v = fromVar(c.varName, varIdx[ci], r, c.varColumn);
           break;
-        }
         case 'list': {
           const items = String(c.value || '').split(',').map((s) => s.trim()).filter(Boolean);
           v = items.length ? f.helpers.arrayElement(items) : '';
@@ -273,6 +294,12 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
         default:
           v = '';
       }
+      if (fmts[ci].length && !isPlaceholder(v)) v = applyFormat(v, fmts[ci]);
+      } catch (e) {
+        throw new Error(`Kolom "${c.name}" baris ${r + 1}: ${e.message}`);
+      }
+      // tanggal/objek dari variabel ditulis sebagai teks; angka dibiarkan angka (penting untuk XLSX)
+      if (v !== null && typeof v === 'object') v = toText(v);
       rec[c.name] = v;
       return v;
     });

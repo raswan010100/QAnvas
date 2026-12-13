@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Field, Section } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ItemCard } from "@/components/ui/item-card";
 import { listEditor } from "../shared/list";
 import { NameField } from "../shared/NameField";
@@ -15,6 +16,13 @@ export function ScenarioForm({ data, update }: NodeFormProps<"scenario">) {
       <NameField data={data} update={update} />
       <Field label="URL awal">
         <Input type="url" value={data.url} placeholder="https://…" onChange={(e) => update((d) => void (d.url = e.target.value))} />
+      </Field>
+      <Field label="Screenshot">
+        <Select
+          value={data.shots ?? "end"}
+          options={{ end: "Di akhir skenario (dan saat gagal)", each: "Setiap langkah (dan saat gagal)", fail: "Hanya saat gagal" }}
+          onValueChange={(v) => update((d) => void (d.shots = v as typeof d.shots))}
+        />
       </Field>
       <Section title="Langkah">
         {data.steps.map((s, i) => (

@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
 /**
@@ -25,7 +26,21 @@ export function ItemCard({ title, accent, onMove, onRemove, children }: {
   );
 }
 
-/** Teks kecil di atas isian dalam ItemCard. */
-export function ItemLabel({ children }: { children: React.ReactNode }) {
-  return <span className="block pt-0.5 text-[11.5px] text-muted">{children}</span>;
+/**
+ * Label kecil + isian di dalam ItemCard. Labelnya selalu terlihat (tidak hilang seperti
+ * placeholder setelah isian diisi), jadi jelas isian ini untuk apa.
+ */
+export function ItemField({ label, hint, className, children }: {
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={cn("block min-w-0", className)}>
+      <span className="mb-0.5 block text-[11.5px] font-medium text-muted">{label}</span>
+      {children}
+      {hint && <span className="mt-0.5 block text-[11px] text-muted">{hint}</span>}
+    </label>
+  );
 }

@@ -1,8 +1,10 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { FORMAT_FILTERS, FORMAT_GROUPS } from "@/shared/format";
 import { PATTERN_TOKENS, parsePattern, samplePattern } from "@/shared/pattern";
 import { Input } from "@/components/ui/input";
+import { ItemField } from "@/components/ui/item-card";
 import { useTableVars } from "./vars";
 
 /**
@@ -25,8 +27,10 @@ export function PatternField({ value, columns, onChange }: { value: string; colu
 
   function insert(text: string) {
     const el = input.current;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? start;
+    let start = el?.selectionStart ?? value.length;
+    let end = el?.selectionEnd ?? start;
+    // format (|pad:14) masuk ke dalam token: kalau kursor tepat setelah "}", sisipkan sebelum kurung itu
+    if (text.startsWith("|") && start === end && value[start - 1] === "}") start = end = start - 1;
     onChange(value.slice(0, start) + text + value.slice(end));
     requestAnimationFrame(() => {
       el?.focus();
@@ -36,7 +40,9 @@ export function PatternField({ value, columns, onChange }: { value: string; colu
 
   return (
     <>
-      <Input ref={input} mono value={value} placeholder="L00003{acak:13}" aria-label="Pola" onChange={(e) => onChange(e.target.value)} />
+      <ItemField label="Pola (teks + token)">
+        <Input ref={input} mono value={value} placeholder="misal L00003{acak:13}" onChange={(e) => onChange(e.target.value)} />
+      </ItemField>
 
       <div className="rounded-lg bg-panel px-2.5 py-1.5 text-xs">
         {errors.length ? (
@@ -88,6 +94,39 @@ export function PatternField({ value, columns, onChange }: { value: string; colu
         <div className="border-t border-line bg-panel px-2.5 py-1.5 text-muted">
           N = jumlah karakter (1–100). Contoh gabungan: <code className="font-mono text-ink">{"L{urut:5}{alnum:13}"}</code>
         </div>
+        <details className="border-t border-line">
+          <summary className="cursor-pointer px-2.5 py-1.5 text-muted">
+            <b className="font-semibold text-ink">Format</b> ({FORMAT_FILTERS.length}): tulis di dalam token setelah <code className="font-mono text-ink">|</code>, misal{" "}
+            <code className="font-mono text-ink">{"{nasabah.saldo|desimal:2|pad:14}"}</code>
+          </summary>
+          <table className="w-full">
+            <tbody>
+              {FORMAT_GROUPS.map((g) => (
+                <Fragment key={g.id}>
+                  <tr className="border-t border-line bg-panel">
+                    <th colSpan={2} className="px-2.5 py-1 text-left text-[11px] font-semibold uppercase tracking-wide text-muted">{g.label}</th>
+                  </tr>
+                  {FORMAT_FILTERS.filter((x) => x.group === g.id).map((x) => {
+                    const ins = `|${x.name}${x.initial ? `:${x.initial}` : ""}`;
+                    return (
+                      <tr key={x.name} className="border-t border-line align-top">
+                        <td className="break-words px-2.5 py-1.5">
+                          <button type="button" onClick={() => insert(ins)} className="rounded bg-accent/10 px-1 text-left font-mono text-accent hover:bg-accent/20" title={`Sisipkan ${ins} ke token di depan kursor`}>
+                            |{x.name}{x.arg ? `:${x.arg.optional ? "[" : ""}${x.arg.placeholder}${x.arg.optional ? "]" : ""}` : ""}
+                          </button>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          {x.desc}
+                          <span className="mt-0.5 block break-all font-mono text-muted">{`{${x.example[0] || "kosong"}|${x.example[1]}}`} → {x.example[2]}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </details>
         {tables.length > 0 && (
           <div className="border-t border-line px-2.5 py-1.5">
             <div className="mb-1 text-muted">Kolom dari variabel run terakhir (klik untuk menyisipkan):</div>

@@ -10,7 +10,13 @@ const WHOLE = /^\s*\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+|\[\d+\])*)\s
 
 export const isTable = (v) => v && typeof v === 'object' && Array.isArray(v.columns) && Array.isArray(v.rows);
 
-/** Ambil nilai lewat path: "gaya.color", "daftar[0]", "tabel.rows[1][2]", "tabel.length". */
+/** Posisi kolom tabel berdasarkan nama (huruf besar/kecil diabaikan), atau -1. */
+const columnOf = (table, name) => table.columns.findIndex((c) => String(c).toLowerCase() === String(name).toLowerCase());
+
+/**
+ * Ambil nilai lewat path: "gaya.color", "daftar[0]", "tabel.rows[1][2]", "tabel.length",
+ * "tabel.kolom" (daftar nilai satu kolom), "tabel.kolom[0]" (nilai kolom di baris pertama).
+ */
 export function getPath(vars, path) {
   const parts = path.replace(/\[(\d+)\]/g, '.$1').split('.');
   const name = parts.shift();
@@ -20,9 +26,15 @@ export function getPath(vars, path) {
     if (v === null || v === undefined) throw new Error(`{{${path}}}: "${p}" tidak bisa dibaca dari nilai kosong`);
     if (p === 'length' && (Array.isArray(v) || isTable(v))) v = isTable(v) ? v.rows.length : v.length;
     else if (isTable(v) && /^\d+$/.test(p)) v = v.rows[Number(p)];
-    else v = v[p];
+    else if (isTable(v) && !(p in v) && columnOf(v, p) >= 0) {
+      // {{tabel.kolom}} = daftar semua nilai di kolom itu, misal {{nasabah.nama}} → ["Budi", "Sari", …]
+      const i = columnOf(v, p);
+      v = v.rows.map((r) => r[i]);
+    } else v = v[p];
   }
-  if (v === undefined) throw new Error(`{{${path}}} tidak ditemukan`);
+  if (v === undefined) {
+    throw new Error(`{{${path}}} tidak ditemukan`);
+  }
   return v;
 }
 

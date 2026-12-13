@@ -35,10 +35,10 @@ brew install mysql
 brew services start mysql
 mysql --version
 
-mysql -u root < test-db/setup-mysql.sql
+cat test-db/setup-mysql.sql test-db/data.sql test-db/data-tambahan.sql | mysql -u root
 ```
 
-Instalasi Homebrew membuat user `root` tanpa password, jadi perintah di atas langsung jalan. Kalau `root` Anda sudah diberi password, pakai `mysql -u root -p < test-db/setup-mysql.sql`.
+Instalasi Homebrew membuat user `root` tanpa password, jadi perintah di atas langsung jalan. Kalau `root` Anda sudah diberi password, ganti `mysql -u root` di ujung perintah menjadi `mysql -u root -p`.
 
 ## Menambah 100 data ke database yang sudah ada
 
@@ -80,5 +80,6 @@ UPDATE nasabah SET saldo = saldo + 1000 WHERE id = 1;   -- matikan "Hanya baca" 
 - **PostgreSQL tidak mau start setelah Mac mati mendadak**: hapus file kunci lama `rm "$(brew --prefix)/var/postgresql@18/postmaster.pid"`, lalu start lagi.
 - **Port sudah dipakai** (misalnya ada PostgreSQL dari Postgres.app atau Docker): hentikan yang lain, atau ganti Port di kartu sesuai server yang dipakai.
 - **`psql: command not found`**: buka jendela Terminal baru setelah langkah `echo 'export PATH=…'`.
+- **`ERROR 1064 … near 'SOURCE …'`**: skrip MySQL versi lama dijalankan. Pakai perintah `cat … | mysql -u root` di atas.
 - **Mengembalikan data ke awal**: jalankan lagi skrip setup-nya.
 - **Menghapus semuanya**: `brew services stop postgresql@18 mysql`, lalu `brew uninstall postgresql@18 mysql`.

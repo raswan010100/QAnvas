@@ -14,10 +14,13 @@ import readfile from './nodes/readfile.js';
 import verify from './nodes/verify.js';
 import api from './nodes/api.js';
 import job from './nodes/job.js';
+import report from './nodes/report.js';
 import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf, isTable } from './vars.js';
 import { toRowTable } from '@/shared/table';
 
-const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job };
+const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job, report };
+// kartu yang selalu dijalankan paling akhir, juga saat ada kartu yang gagal (di mana pun posisinya)
+const FINAL = new Set(['report']);
 // kartu ini menyisipkan {{variabel}} sendiri per langkah/query/kondisi (karena variabel bisa dibuat di tengah kartu)
 const LAZY = new Set(['scenario', 'database', 'verify']);
 // runId -> run, disimpan di globalThis supaya tetap satu walau modul dimuat ulang (hot reload / beberapa route)
@@ -52,7 +55,8 @@ export function executionOrder(wf) {
     });
   }
   if (out.length < reach.size) throw new Error('Workflow berisi sambungan melingkar (loop)');
-  return out;
+  // kartu Report dilewati di sini (sambungannya tetap meneruskan urutan); dijalankan di akhir
+  return out.filter((n) => !FINAL.has(n.type));
 }
 
 export function startRun(wf) {
@@ -64,6 +68,8 @@ export function startRun(wf) {
     startedAt: new Date().toISOString(),
     finishedAt: null,
     nodes: {},
+    /** hasil per kartu (urutan jalan): status, durasi, error, detail untuk report */
+    results: [],
     logs: [],
     vars: {}, // ringkasan variabel untuk UI
     events: [], // urutan asli event, untuk diputar ulang ke klien yang baru terhubung
@@ -92,6 +98,8 @@ async function execute(run, wf) {
     log: (level, msg, nodeId) => emit(run, { type: 'log', t: Date.now(), level, msg, nodeId }),
     vars: {},
     softFailures: [],
+    run,
+    workflow: wf,
   };
   ctx.interp = (s) => interpolate(s, ctx.vars);
   ctx.resolve = (s) => resolveValue(s, ctx.vars);
@@ -109,37 +117,55 @@ async function execute(run, wf) {
     emit(run, { type: 'node', nodeId, status });
   };
 
+  /** Jalankan satu kartu dan catat hasilnya di run.results. Melempar error kalau kartu gagal. */
+  const runNode = async (node) => {
+    const res = { nodeId: node.id, type: node.type, name: node.data?.name || node.type, status: 'running', startedAt: new Date().toISOString(), ms: 0, error: null, summary: null, details: {} };
+    run.results.push(res);
+    setNode(node.id, 'running');
+    ctx.log('info', `▶ ${res.name}`, node.id);
+    const t0 = Date.now();
+    const done = (status, extra = {}) => {
+      Object.assign(res, { status, ms: Date.now() - t0 }, extra);
+      setNode(node.id, status);
+    };
+    const p = problems(node);
+    if (p.length) {
+      const msg = `Kartu "${res.name}" belum lengkap: ${p.join(', ')}`;
+      done('failed', { error: msg });
+      throw new Error(msg);
+    }
+    let result;
+    try {
+      if (node.type === 'generate') checkGenerateVars(node, ctx.vars);
+      const live = LAZY.has(node.type) ? node : { ...node, data: interpolateDeep(activeData(node), ctx.vars) };
+      const child = {
+        ...ctx,
+        log: (lvl, m) => ctx.log(lvl, m, node.id),
+        setVar: (n, v) => ctx.setVar(n, v, node.id),
+        // detail untuk kartu Report (kondisi Verify, screenshot Skenario, …)
+        report: (detail) => Object.assign(res.details, detail),
+      };
+      result = await handlers[node.type](live, child, ctx);
+    } catch (e) {
+      done('failed', { error: e.message });
+      throw e;
+    }
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    if (result?.soft === 'failed') {
+      done('failed', { summary: result.summary, soft: true });
+      ctx.log('error', `✕ ${res.name}: ${result.summary} — lanjut ke kartu berikutnya`, node.id);
+      return;
+    }
+    done('ok');
+    ctx.log('ok', `✓ ${res.name} selesai (${secs} dtk)`, node.id);
+  };
+
+  let order = [];
   try {
-    const order = executionOrder(wf);
+    order = executionOrder(wf);
     ctx.log('info', `Mulai "${wf.name}" — ${order.length} kartu`);
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
-    for (const node of order) {
-      setNode(node.id, 'running');
-      ctx.log('info', `▶ ${node.data?.name || node.type}`, node.id);
-      const p = problems(node);
-      if (p.length) {
-        setNode(node.id, 'failed');
-        throw new Error(`Kartu "${node.data?.name}" belum lengkap: ${p.join(', ')}`);
-      }
-      const t0 = Date.now();
-      let result;
-      try {
-        const live = LAZY.has(node.type) ? node : { ...node, data: interpolateDeep(node.data, ctx.vars) };
-        const child = { ...ctx, log: (lvl, m) => ctx.log(lvl, m, node.id), setVar: (n, v) => ctx.setVar(n, v, node.id) };
-        result = await handlers[node.type](live, child, ctx);
-      } catch (e) {
-        setNode(node.id, 'failed');
-        throw e;
-      }
-      const secs = ((Date.now() - t0) / 1000).toFixed(1);
-      if (result?.soft === 'failed') {
-        setNode(node.id, 'failed');
-        ctx.log('error', `✕ ${node.data?.name}: ${result.summary} — lanjut ke kartu berikutnya`, node.id);
-        continue;
-      }
-      setNode(node.id, 'ok');
-      ctx.log('ok', `✓ ${node.data?.name} selesai (${secs} dtk)`, node.id);
-    }
+    for (const node of order) await runNode(node);
     if (ctx.softFailures.length) {
       run.status = 'failed';
       ctx.log('error', `✕ Selesai dengan ${ctx.softFailures.length} verifikasi gagal:`);
@@ -151,11 +177,81 @@ async function execute(run, wf) {
   } catch (e) {
     run.status = 'failed';
     ctx.log('error', `✕ ${e.message}`);
-  } finally {
+  }
+
+  // kartu yang tidak sempat jalan karena run berhenti lebih awal
+  const ran = new Set(run.results.map((r) => r.nodeId));
+  for (const node of order) {
+    if (!ran.has(node.id)) run.results.push({ nodeId: node.id, type: node.type, name: node.data?.name || node.type, status: 'skipped', ms: 0, error: null, summary: null, details: {} });
+  }
+
+  try {
     if (ctx.browser) await ctx.browser.close().catch(() => {});
+    ctx.browser = null;
+    // kartu Report: selalu jalan paling akhir, berdasarkan hasil di atas
+    const finals = wf.nodes.filter((n) => FINAL.has(n.type));
+    if (finals.length) {
+      run.finishedAt = new Date().toISOString();
+      for (const node of finals) {
+        try {
+          await runNode(node);
+        } catch (e) {
+          run.status = 'failed';
+          ctx.log('error', `✕ ${e.message}`, node.id);
+        }
+      }
+    }
+  } finally {
     run.finishedAt = new Date().toISOString();
     await fs.writeFile(path.join(runDir, 'run.json'), JSON.stringify(snapshot(run, 'events'), null, 2)).catch(() => {});
     emit(run, { type: 'done', status: run.status });
+  }
+}
+
+/** Isian kolom Generate File yang benar-benar dipakai tiap jenis kolom. */
+const VALUE_KINDS = new Set(['fixed', 'pattern', 'list']);
+
+/**
+ * Data kartu tanpa isian yang sedang tidak terlihat di form. Misalnya kolom yang diganti
+ * dari "Teks tetap" ke "Dari variabel" masih menyimpan teks lamanya (supaya tidak hilang kalau
+ * jenisnya dikembalikan); teks itu tidak boleh ikut dibaca saat run.
+ */
+function activeData(node) {
+  if (node.type !== 'generate') return node.data;
+  const d = { ...node.data };
+  if (d.mode === 'manual') {
+    d.columns = [];
+  } else {
+    d.manual = '';
+    d.columns = (d.columns || []).map((c) => {
+      const col = { ...c };
+      if (!VALUE_KINDS.has(col.kind)) delete col.value;
+      if (col.kind !== 'var') {
+        delete col.varName;
+        delete col.varColumn;
+      }
+      return col;
+    });
+  }
+  return d;
+}
+
+/**
+ * Di Generate File, {{tabel.kolom}} berarti SELURUH kolom (sama di setiap baris), padahal yang
+ * hampir selalu dimaksud adalah nilai per baris. Hentikan dengan petunjuk cara yang benar.
+ */
+function checkGenerateVars(node, vars) {
+  const d = activeData(node);
+  for (const col of d.columns || []) {
+    for (const m of String(col.value ?? '').matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([^}\[\].]+)\s*\}\}/g)) {
+      const [, name, field] = m;
+      const t = vars[name];
+      if (!isTable(t) || !t.columns.some((c) => String(c).toLowerCase() === field.trim().toLowerCase())) continue;
+      throw new Error(
+        `Kolom "${col.name}": {{${name}.${field}}} berisi seluruh kolom ${field} (${t.rows.length} nilai), bukan nilai per baris. ` +
+          `Pakai jenis kolom "Dari variabel" (variabel ${name}, kolom ${field}) atau {${name}.${field}} di jenis Pola.`,
+      );
+    }
   }
 }
 

@@ -17,7 +17,16 @@ export default async function scenario(node, ctx, shared) {
   }
   const page = await shared.context.newPage();
   page.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS) || 15000);
-  const shot = (name) => page.screenshot({ path: path.join(ctx.runDir, name), fullPage: true }).catch(() => {});
+  // screenshot: "end" = di akhir (bawaan), "each" = setelah setiap langkah, "fail" = hanya saat gagal
+  const mode = d.shots || 'end';
+  const shots = [];
+  const shot = async (name, label, fullPage = true) => {
+    const ok = await page.screenshot({ path: path.join(ctx.runDir, name), fullPage }).then(() => true, () => false);
+    if (ok) {
+      shots.push({ file: name, label });
+      ctx.report?.({ shots });
+    }
+  };
   let i = -1;
   try {
     const url = ctx.interp(d.url);
@@ -122,13 +131,17 @@ export default async function scenario(node, ctx, shared) {
       // nilai yang diketik tidak ditulis ke log (bisa berisi password)
       const detail = s.action === 'type' ? `(${s.value.length} karakter)` : s.action === 'open' || s.action === 'wait' || s.action === 'assertText' ? s.value : s.action === 'get' ? `[${GET_PROPS[s.prop || 'text']}${s.prop === 'attr' ? ' ' + s.attr : ''}] ${extra}` : extra;
       ctx.log('ok', `  ${i + 1}. ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd());
+      if (mode === 'each') await shot(`${node.id}-langkah-${i + 1}.png`, `Langkah ${i + 1}: ${ACTIONS[s.action]} ${s.xpath || ''}`.trim(), false);
     }
-    const file = `${node.id}.png`;
-    await shot(file);
-    ctx.log('info', `Screenshot: /runs/${ctx.runId}/${file}`);
+    if (mode !== 'fail') {
+      const file = `${node.id}.png`;
+      await shot(file, 'Akhir skenario');
+      ctx.log('info', `Screenshot: /runs/${ctx.runId}/${file}`);
+    }
   } catch (e) {
     const file = `${node.id}-gagal.png`;
-    await shot(file);
+    const where0 = i >= 0 && d.steps[i] ? `Langkah ${i + 1} gagal: ${ACTIONS[d.steps[i].action]}` : 'Gagal membuka halaman';
+    await shot(file, where0);
     ctx.log('error', `Screenshot saat gagal: /runs/${ctx.runId}/${file}`);
     const where = i >= 0 && d.steps[i] ? `Langkah ${i + 1} (${ACTIONS[d.steps[i].action]})` : `Membuka ${d.url}`;
     throw new Error(`${where} gagal: ${String(e.message).split('\n')[0]}`);

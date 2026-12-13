@@ -1,5 +1,7 @@
 -- Siapkan database uji QAnvas di MySQL / MariaDB.
--- Jalankan dari folder qa-flow:  mysql -u root < test-db/setup-mysql.sql
+-- Jalankan dari folder qa-flow (ketiga file digabung lewat cat, karena MySQL versi baru
+-- tidak menjalankan perintah SOURCE dari skrip yang dikirim lewat pipa):
+--   cat test-db/setup-mysql.sql test-db/data.sql test-db/data-tambahan.sql | mysql -u root
 -- Hasil: user qa_tester (password qa_rahasia), database qa_test berisi tabel nasabah & transaksi.
 
 CREATE DATABASE IF NOT EXISTS qa_test CHARACTER SET utf8mb4;
@@ -9,8 +11,5 @@ GRANT ALL PRIVILEGES ON qa_test.* TO 'qa_tester'@'localhost';
 GRANT ALL PRIVILEGES ON qa_test.* TO 'qa_tester'@'127.0.0.1';
 FLUSH PRIVILEGES;
 
+-- tabel dan data dari data.sql + data-tambahan.sql (disambung di perintah cat di atas)
 USE qa_test;
-SOURCE test-db/data.sql;
-SOURCE test-db/data-tambahan.sql;
-
-SELECT count(*) AS jumlah_nasabah FROM nasabah;

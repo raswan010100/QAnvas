@@ -1,6 +1,8 @@
 // Token untuk kolom jenis "Pola" di kartu Generate File, misalnya "L00003{acak:13}".
 // File ini hanya mengurai dan memvalidasi; nilai acaknya dibuat di server/engine/datagen.js.
 
+import { FILTER_NAMES, applyFormat, describeSteps, parseFilters, type FormatStep } from "./format";
+
 export const MAX_TOKEN_LENGTH = 100;
 
 /**
@@ -22,7 +24,7 @@ export const PATTERN_TOKENS: { token: string; desc: string; insert: string; exam
   { token: "{variabel.kolom}", desc: "nilai kolom dari variabel daftar/tabel (misal hasil kartu Database) di baris yang sama", insert: "", example: ["{nasabah.nama}", "Budi"] },
 ];
 
-export type PatternToken =
+export type PatternToken = (
   | { type: "text"; value: string }
   | { type: "digits" | "upper" | "lower" | "alnum" | "hex"; length: number }
   | { type: "seq"; pad: number }
@@ -30,12 +32,29 @@ export type PatternToken =
   | { type: "pick"; options: string[] }
   | { type: "year" | "month" | "day" }
   | { type: "column"; name: string }
-  | { type: "varcol"; name: string; column: string };
+  | { type: "varcol"; name: string; column: string }
+) & {
+  /** format setelah tanda |, misal {nasabah.saldo|desimal:2|pad:14} */
+  fmt?: FormatStep[];
+};
 
 const LENGTH_TYPES = { acak: "digits", huruf: "upper", kecil: "lower", alnum: "alnum", hex: "hex" } as const;
 const DATE_TYPES = { tahun: "year", bulan: "month", hari: "day" } as const;
 /** {variabel.kolom}: nama variabel (aturan sama dengan VAR_NAME) + nama kolom */
 const VAR_COLUMN = /^([A-Za-z_][A-Za-z0-9_]*)\.(.+)$/;
+
+/**
+ * Pisahkan token dari formatnya: "nasabah.saldo|desimal:2|pad:14" → ["nasabah.saldo", ["desimal:2", "pad:14"]].
+ * {pilih:A|B} memakai | untuk pilihan, jadi di sana hanya bagian paling belakang yang berupa nama format
+ * (misal {pilih:a|b|besar}) yang dianggap format.
+ */
+function splitFilters(raw: string): [string, string[]] {
+  const parts = raw.split("|");
+  if (!parts[0].trim().startsWith("pilih:")) return [parts[0], parts.slice(1)];
+  let k = parts.length;
+  while (k > 1 && FILTER_NAMES.has(parts[k - 1].trim().split(":")[0].toLowerCase())) k--;
+  return [parts.slice(0, k).join("|"), parts.slice(k)];
+}
 
 /** Nama variabel yang dirujuk lewat {variabel.kolom} di dalam pola. */
 export function patternVars(tokens: PatternToken[]): string[] {
@@ -90,9 +109,14 @@ export function parsePattern(pattern: string, columns: string[] = []): { tokens:
   let last = 0;
   for (const m of String(pattern || "").matchAll(re)) {
     if (m.index > last) tokens.push({ type: "text", value: pattern.slice(last, m.index) });
-    const t = parseToken(m[1], columns);
+    const [head, filterParts] = splitFilters(m[1]);
+    const t = parseToken(head, columns);
     if (typeof t === "string") errors.push(t);
-    else tokens.push(t);
+    else if (filterParts.length) {
+      const { steps, errors: fe } = parseFilters(filterParts);
+      fe.forEach((e) => errors.push(`{${m[1]}}: ${e}`));
+      tokens.push({ ...t, fmt: steps });
+    } else tokens.push(t);
     last = m.index + m[0].length;
   }
   if (last < pattern.length) tokens.push({ type: "text", value: pattern.slice(last) });
@@ -106,10 +130,26 @@ const DIGITS = "0123456789", UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", LOWER = "abcd
 /** Satu contoh nilai dari pola, untuk ditampilkan di form. Rujukan kolom ditampilkan sebagai ‹nama›. */
 export function samplePattern(tokens: PatternToken[], row = 0): string {
   const now = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
   return tokens
     .map((t) => {
-      switch (t.type) {
+      // rujukan kolom/variabel belum punya nilai di form: tampilkan namanya beserta formatnya
+      if (t.type === "column" || t.type === "varcol") {
+        return `‹${t.type === "column" ? t.name : `${t.name}.${t.column}`}${describeSteps(t.fmt ?? [])}›`;
+      }
+      const raw = sampleRaw(t, row, now);
+      if (!t.fmt?.length) return raw;
+      try {
+        return String(applyFormat(raw, t.fmt));
+      } catch (e) {
+        return `‹${(e as Error).message}›`;
+      }
+    })
+    .join("");
+}
+
+function sampleRaw(t: PatternToken, row: number, now: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  switch (t.type) {
         case "text": return t.value;
         case "digits": return pick(DIGITS, t.length);
         case "upper": return pick(UPPER, t.length);
@@ -122,9 +162,6 @@ export function samplePattern(tokens: PatternToken[], row = 0): string {
         case "year": return String(now.getFullYear());
         case "month": return two(now.getMonth() + 1);
         case "day": return two(now.getDate());
-        case "column": return `‹${t.name}›`;
-        case "varcol": return `‹${t.name}.${t.column}›`;
-      }
-    })
-    .join("");
+        default: return "";
+  }
 }

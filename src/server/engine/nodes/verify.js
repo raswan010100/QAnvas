@@ -2,6 +2,7 @@
 // Setiap kondisi: kiri – operator – kanan, dengan opsi pembersih (huruf besar/kecil, spasi,
 // ambil angka saja, toleransi). Kondisi digabung dengan AND (semua) atau OR (salah satu).
 import { toNumber, toText, isTable, isPlainNumber, preview } from '../vars.js';
+import { applyFormatDeep, describeSteps, formatSteps } from '@/shared/format';
 import { OPS, NO_RIGHT } from '@/shared/constants';
 
 // ---------- warna ----------
@@ -131,6 +132,17 @@ export function evaluate(c, L, R) {
     case 'inList':
     case 'notInList': {
       const list = asList(R).map((x) => clean(x, c));
+      if (Array.isArray(L)) {
+        // kiri berupa daftar: "ada di daftar" = SEMUA item kiri ada di kanan; "tidak ada" = TIDAK SATU PUN ada
+        const items = L.map((x) => clean(x, c));
+        const set = new Set(list);
+        const bad = op === 'inList' ? items.filter((x) => !set.has(x)) : items.filter((x) => set.has(x));
+        const shown = bad.slice(0, 5).map((x) => `"${x}"`).join(', ') + (bad.length > 5 ? ', …' : '');
+        const actual = !bad.length
+          ? `${items.length} item, ${op === 'inList' ? 'semua ada' : 'tidak satu pun ada'} di daftar (${list.length} item)`
+          : `${bad.length} dari ${items.length} item ${op === 'inList' ? 'tidak ada' : 'ternyata ada'} di daftar: ${shown}`;
+        return { ok: !bad.length, actual };
+      }
       const ok = list.includes(clean(L, c));
       return { ok: op === 'inList' ? ok : !ok, actual: `"${clean(L, c)}" di [${list.slice(0, 10).join(', ')}${list.length > 10 ? ', …' : ''}]` };
     }
@@ -182,11 +194,13 @@ export default async function verify(node, ctx, shared) {
   const any = d.combine === 'any';
   const results = [];
   conds.forEach((c, i) => {
-    const label = `${c.left} ${OPS[c.op] || c.op}${NO_RIGHT.includes(c.op) ? '' : ' ' + (c.right ?? '')}`;
+    const fl = formatSteps(c.fmtLeft);
+    const fr = NO_RIGHT.includes(c.op) ? [] : formatSteps(c.fmtRight);
+    const label = `${c.left}${describeSteps(fl)} ${OPS[c.op] || c.op}${NO_RIGHT.includes(c.op) ? '' : ' ' + (c.right ?? '') + describeSteps(fr)}`;
     let r;
     try {
-      const L = ctx.resolve(c.left);
-      const R = NO_RIGHT.includes(c.op) ? undefined : ctx.resolve(c.right ?? '');
+      const L = applyFormatDeep(ctx.resolve(c.left), fl);
+      const R = NO_RIGHT.includes(c.op) ? undefined : applyFormatDeep(ctx.resolve(c.right ?? ''), fr);
       r = evaluate(c, L, R);
     } catch (e) {
       r = { ok: false, actual: e.message };
@@ -196,6 +210,14 @@ export default async function verify(node, ctx, shared) {
   });
   const passed = results.filter((r) => r.ok).length;
   const ok = any ? passed > 0 : passed === results.length;
+  ctx.report?.({
+    verify: {
+      combine: any ? 'any' : 'all',
+      passed,
+      total: results.length,
+      conditions: results.map((r) => ({ no: r.i + 1, label: r.label, actual: r.actual, ok: r.ok })),
+    },
+  });
   ctx.log(ok ? 'ok' : 'error', `${passed}/${results.length} kondisi lolos (${any ? 'cukup salah satu' : 'semua harus lolos'})`);
   if (ok) return;
   const failed = results.filter((r) => !r.ok).map((r) => `${r.i + 1}. ${r.label} → ${r.actual}`);

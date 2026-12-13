@@ -7,6 +7,7 @@ import ExcelJS from 'exceljs';
 import { parseDelimited } from '../datagen.js';
 import { jsonGet, toNumber, toText } from '../vars.js';
 import { READ_MODES } from '@/shared/constants';
+import { applyFormatDeep, describeSteps, formatSteps } from '@/shared/format';
 
 const letters = (n) => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 
@@ -173,11 +174,14 @@ export default async function readfile(node, ctx, shared) {
   ctx.log('info', `Baca ${path.basename(file)} (${(size / 1024).toFixed(1)} KB)${f.table ? ` · ${f.table.rows.length} baris × ${f.table.columns.length} kolom` : ''}`);
   (d.extracts || []).forEach((x, i) => {
     let v;
+    const steps = formatSteps(x.fmt);
     try {
       v = extract(x, f, file, size);
+      if (steps.length) v = applyFormatDeep(v, steps);
     } catch (e) {
       throw new Error(`Ambil nilai ${i + 1} ({{${x.var}}}): ${e.message}`);
     }
+    if (steps.length) ctx.log('info', `  format ${describeSteps(steps)}`);
     ctx.setVar(x.var, v);
   });
 }

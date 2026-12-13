@@ -11,6 +11,7 @@ import { verifyMeta } from "./verify/meta";
 import { scenarioMeta } from "./scenario/meta";
 import { apiMeta } from "./api/meta";
 import { jobMeta } from "./job/meta";
+import { reportMeta } from "./report/meta";
 
 export const NODE_METAS: { [T in NodeType]: NodeMeta<T> } = {
   start: startMeta,
@@ -23,6 +24,7 @@ export const NODE_METAS: { [T in NodeType]: NodeMeta<T> } = {
   scenario: scenarioMeta,
   api: apiMeta,
   job: jobMeta,
+  report: reportMeta,
 };
 
 export const nodeDefaults = <T extends NodeType>(type: T) => NODE_METAS[type].defaults();

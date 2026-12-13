@@ -3,7 +3,8 @@
 import type { GenColumn } from "@/shared/types";
 import { Hint } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ItemLabel } from "@/components/ui/item-card";
+import { ItemField } from "@/components/ui/item-card";
+import { Row } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { useTableVars } from "./vars";
 
@@ -18,32 +19,31 @@ export function VarColumnFields({ col, edit }: { col: GenColumn; edit: (patch: P
 
   return (
     <>
-      <Input
-        mono
-        list={listId}
-        value={name}
-        placeholder="nama variabel, misal nasabah"
-        aria-label="Variabel"
-        onChange={(e) => edit({ varName: e.target.value.trim() })}
-      />
+      <Row>
+        <ItemField label="Variabel">
+          <Input mono list={listId} value={name} placeholder="misal nasabah" onChange={(e) => edit({ varName: e.target.value.trim() })} />
+        </ItemField>
+        {known && known.columns.length === 1 ? (
+          <ItemField label="Kolom data">
+            <Input disabled readOnly value="(daftar, tanpa kolom)" />
+          </ItemField>
+        ) : (
+          <ItemField label="Kolom data">
+            {known ? (
+              <Select value={match ?? current} onValueChange={(v) => edit({ varColumn: v })}>
+                <option value="">— pilih kolom —</option>
+                {current && !match && <option value={current}>{current} (tidak ada di run terakhir)</option>}
+                {known.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            ) : (
+              <Input value={col.varColumn ?? ""} placeholder="misal no_rekening" onChange={(e) => edit({ varColumn: e.target.value })} />
+            )}
+          </ItemField>
+        )}
+      </Row>
       <datalist id={listId}>
         {tables.map((t) => <option key={t.name} value={t.name}>{`${t.count} baris · ${t.columns.join(", ")}`}</option>)}
       </datalist>
-
-      {known && known.columns.length > 1 ? (
-        <Select
-          value={match ?? current}
-          onValueChange={(v) => edit({ varColumn: v })}
-          aria-label="Kolom data"
-        >
-          <option value="">— pilih kolom —</option>
-          {current && !match && <option value={current}>{current} (tidak ada di run terakhir)</option>}
-          {known.columns.map((c) => <option key={c} value={c}>{c}</option>)}
-        </Select>
-      ) : known ? null : (
-        <Input value={col.varColumn ?? ""} placeholder="kolom yang diambil, misal no_rekening" aria-label="Kolom data" onChange={(e) => edit({ varColumn: e.target.value })} />
-      )}
-      <ItemLabel>Variabel · Kolom data</ItemLabel>
 
       {known ? (
         <Hint>

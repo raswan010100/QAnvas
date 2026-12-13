@@ -5,7 +5,7 @@ import { VarColumnFields } from "./VarColumnFields";
 import type { GenColumn } from "@/shared/types";
 import { Row } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { ItemLabel } from "@/components/ui/item-card";
+import { ItemField } from "@/components/ui/item-card";
 import { Select } from "@/components/ui/select";
 
 export function ColumnFields({ col, previous, edit }: {
@@ -14,31 +14,38 @@ export function ColumnFields({ col, previous, edit }: {
   previous: string[];
   edit: (patch: Partial<GenColumn>) => void;
 }) {
-  const input = (key: keyof GenColumn, placeholder: string, type = "text") => (
-    <Input type={type} value={String(col[key] ?? "")} placeholder={placeholder} aria-label={placeholder} onChange={(e) => edit({ [key]: e.target.value })} />
+  const input = (key: keyof GenColumn, label: string, placeholder = "", type = "text") => (
+    <ItemField label={label}>
+      <Input type={type} value={String(col[key] ?? "")} placeholder={placeholder} onChange={(e) => edit({ [key]: e.target.value })} />
+    </ItemField>
   );
 
   switch (col.kind) {
     case "fixed":
-      return input("value", "Nilai, misal: Aktif");
+      return input("value", "Nilai (sama di setiap baris)", "misal Aktif");
     case "seq":
-      return (<><Row>{input("start", "Mulai dari", "number")}{input("step", "Langkah", "number")}</Row><ItemLabel>Mulai dari · Langkah</ItemLabel></>);
+      return <Row>{input("start", "Mulai dari", "1", "number")}{input("step", "Langkah", "1", "number")}</Row>;
     case "pattern":
       return <PatternField value={String(col.value ?? "")} columns={previous} onChange={(value) => edit({ value })} />;
     case "fake":
-      return <Select value={col.fake || "name"} options={FAKE_TYPES} onValueChange={(v) => edit({ fake: v })} aria-label="Jenis data" />;
+      return (
+        <ItemField label="Jenis data">
+          <Select value={col.fake || "name"} options={FAKE_TYPES} onValueChange={(v) => edit({ fake: v })} />
+        </ItemField>
+      );
     case "number":
-      return (<><Row cols="1fr 1fr 1fr">{input("min", "Min", "number")}{input("max", "Max", "number")}{input("dec", "Desimal", "number")}</Row><ItemLabel>Min · Max · Jumlah desimal</ItemLabel></>);
+      return <Row cols="1fr 1fr 1fr">{input("min", "Min", "0", "number")}{input("max", "Max", "1000", "number")}{input("dec", "Desimal", "0", "number")}</Row>;
     case "date":
       return (
         <>
-          <Row>{input("from", "Dari", "date")}{input("to", "Sampai", "date")}</Row>
-          <ItemLabel>Dari · Sampai (kosong = tahun ini)</ItemLabel>
-          <Select value={col.format || DATE_FORMATS[0]} options={DATE_FORMATS} onValueChange={(v) => edit({ format: v })} aria-label="Format tanggal" />
+          <Row>{input("from", "Dari tanggal", "", "date")}{input("to", "Sampai tanggal", "", "date")}</Row>
+          <ItemField label="Format tanggal" hint="Tanggal dikosongkan = tahun ini.">
+            <Select value={col.format || DATE_FORMATS[0]} options={DATE_FORMATS} onValueChange={(v) => edit({ format: v })} />
+          </ItemField>
         </>
       );
     case "list":
-      return input("value", "Pisahkan dengan koma: A, B, C");
+      return input("value", "Pilihan (pisahkan dengan koma)", "misal Jakarta, Bandung, Surabaya");
     case "var":
       return <VarColumnFields col={col} edit={edit} />;
   }

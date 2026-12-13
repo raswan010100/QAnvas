@@ -13,6 +13,7 @@ import { VerifyForm } from "./verify/Form";
 import { ScenarioForm } from "./scenario/Form";
 import { ApiForm } from "./api/Form";
 import { JobForm } from "./job/Form";
+import { ReportForm } from "./report/Form";
 
 const FORMS: { [T in NodeType]: React.ComponentType<NodeFormProps<T>> } = {
   start: StartForm,
@@ -25,6 +26,7 @@ const FORMS: { [T in NodeType]: React.ComponentType<NodeFormProps<T>> } = {
   scenario: ScenarioForm,
   api: ApiForm,
   job: JobForm,
+  report: ReportForm,
 };
 
 export const NODES = Object.fromEntries(

@@ -32,7 +32,7 @@ export function ApiForm({ data, update }: NodeFormProps<"api">) {
           </Field>
         </Row>
         <Field label="Header" group>
-          <KeyValueList items={data.headers} onChange={(v) => set("headers", v)} keyPlaceholder="Nama, misal Accept" valuePlaceholder="Nilai" addLabel="+ Header" />
+          <KeyValueList items={data.headers} onChange={(v) => set("headers", v)} keyLabel="Nama header" valueLabel="Nilai" keyPlaceholder="misal Accept" valuePlaceholder="misal application/json" addLabel="+ Header" />
         </Field>
         {hasBody && (
           <>
@@ -53,7 +53,7 @@ export function ApiForm({ data, update }: NodeFormProps<"api">) {
               </Field>
             )}
             {data.bodyType === "form" && (
-              <KeyValueList items={data.form} onChange={(v) => set("form", v)} keyPlaceholder="Nama field" valuePlaceholder="Nilai" addLabel="+ Field" />
+              <KeyValueList items={data.form} onChange={(v) => set("form", v)} keyLabel="Nama field" valueLabel="Nilai" keyPlaceholder="misal email" valuePlaceholder="misal qa@contoh.id" addLabel="+ Field" />
             )}
           </>
         )}

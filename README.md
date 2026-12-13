@@ -6,7 +6,7 @@ Workflow builder untuk QA automation bergaya n8n. Kartu di-drag ke kanvas, disam
 
 - **Next.js 16** (App Router) + **React 19** + **TypeScript**: UI dan API dalam satu project
 - **Tailwind CSS 4** + komponen ala shadcn/ui, ikon **lucide-react**, state **zustand**
-- **Playwright**: menjalankan kartu *Skenario* (XPath) dan membuat PDF
+- **Playwright**: menjalankan kartu *Skenario* (XPath), membuat PDF (Generate File, Generate Report)
 - **ssh2-sftp-client / basic-ftp**: upload & download file
 - **mysql2 / pg / mssql / node:sqlite**: kartu *Database*
 
@@ -116,6 +116,7 @@ Kartu bisa menyimpan nilai ke **variabel**, lalu nilai itu dipakai di kartu mana
 
 - Jenis nilai: teks, angka, ya/tidak, daftar, tabel, dan gaya tulisan.
 - Bagian di dalam nilai bisa diambil dengan titik: `{{gaya_err.color}}`, `{{daftar_inv[0]}}`, `{{tabel_ui.length}}`.
+- Dari variabel **tabel** (misal hasil Database "Seluruh tabel"), `{{nasabah.nama}}` adalah daftar semua nilai kolom `nama`, dan `{{nasabah.nama[0]}}` nilai di baris pertama. Di Generate File, untuk nilai per baris pakai jenis kolom *Dari variabel* atau `{nasabah.nama}` di Pola.
 - Di Skenario dan Database, variabel disisipkan per langkah atau per query, jadi nilai yang baru diambil bisa langsung dipakai di langkah berikutnya dalam kartu yang sama.
 - Kalau variabel belum ada, kartu gagal dengan pesan yang menyebutkan daftar variabel yang tersedia.
 - Tab **Variabel** di bawah log menampilkan semua nilai dari run terakhir. Di panel kartu, klik chip `{{nama}}` untuk menyisipkannya ke kolom yang sedang aktif.
@@ -186,6 +187,83 @@ Contoh: `L00003{acak:13}` → `L000038264019375521`, `L{urut:5}{alnum:13}` → `
 
 Baris ke-1 file diisi baris ke-1 data variabel, baris ke-2 diisi baris ke-2, dan seterusnya. **Jumlah baris** bisa *Angka tetap* atau *Ikuti data variabel* (jumlah baris file = jumlah data saat run). Kalau datanya kurang dari jumlah baris file, pilih **Kosongkan sisanya**, **Ulang dari baris pertama**, atau **Gagalkan kartu**. Jumlah data dan peringatan "data kurang" ditulis di log. Variabel yang berisi satu nilai saja tidak bisa dipakai di sini; untuk nilai yang sama di semua baris, pakai *Teks tetap* dengan `{{nama}}`.
 
+**Format nilai** (misalnya nominal untuk file bank: `75000` → `00000007500000`). Ada dua cara, dengan hasil yang sama:
+
+1. **Jendela Format**: di bawah setiap kolom (kecuali Pola dan Tanggal acak) ada baris *Format nilai*. Klik **+ Tambah format** (atau ringkasannya, misal `|desimal:2|pad:14`) untuk membuka jendela:
+   - **kiri**: katalog format berkelompok (bisa dicari); klik untuk menambah langkah,
+   - **kanan atas**: langkah format, dijalankan berurutan dari atas; argumen diisi di setiap langkah, urutan bisa diubah (↑ ↓), langkah bisa dihapus (×),
+   - **kanan bawah**: contoh sebelum → sesudah untuk beberapa nilai sekaligus (dari data run terakhir, boleh diubah).
+   Tombol × di samping ringkasan menghapus format.
+2. **Format di token Pola**, ditulis setelah tanda `|` di dalam token, boleh berantai, misal `{nasabah.saldo|desimal:2|pad:14}`. Daftar lengkapnya ada di bagian *Format* di bawah isian Pola (klik untuk menyisipkan).
+
+Daftar format (nama yang sama dipakai di jendela Format dan di token Pola; `[...]` = boleh dikosongkan):
+
+**Angka**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|desimal:2` | dikali 10^N lalu tanpa koma (nominal file bank) | `75000 \|desimal:2` → `7500000` |
+| `\|bulat[:0]` | bulatkan ke N angka di belakang koma (N kosong = bilangan bulat) | `1250.567 \|bulat:2` → `1250.57` |
+| `\|ribuan[:id]` | id = 75.000 (bawaan), en = 75,000 | `1250000.5 \|ribuan` → `1.250.000,5` |
+| `\|rupiah` | format mata uang Rupiah tanpa sen | `75000 \|rupiah` → `Rp 75.000` |
+| `\|persen[:2]` | 0.125 → 12,5% (N = desimal maksimal, bawaan 2) | `0.125 \|persen` → `12,5%` |
+| `\|kali:100` | nilai dikali X | `750 \|kali:100` → `75000` |
+| `\|bagi:100` | nilai dibagi X, misal sen → rupiah | `7500000 \|bagi:100` → `75000` |
+| `\|tambah:1000` | nilai ditambah X (boleh negatif) | `75000 \|tambah:2500` → `77500` |
+| `\|mutlak` | nilai mutlak (hapus tanda minus) | `-75000 \|mutlak` → `75000` |
+| `\|terbilang` | angka ditulis dengan kata (bagian bulat) | `75000 \|terbilang` → `tujuh puluh lima ribu` |
+
+**Teks**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|besar` | semua huruf besar | `Budi Santoso \|besar` → `BUDI SANTOSO` |
+| `\|kecil` | semua huruf kecil | `Budi Santoso \|kecil` → `budi santoso` |
+| `\|judul` | huruf pertama setiap kata besar | `BUDI santoso \|judul` → `Budi Santoso` |
+| `\|kalimat` | hanya huruf pertama yang besar | `TRANSFER BERHASIL \|kalimat` → `Transfer berhasil` |
+| `\|rapikan` | hapus spasi di awal/akhir dan spasi ganda | `  Budi   Santoso  \|rapikan` → `Budi Santoso` |
+| `\|tanpaspasi` | semua spasi dihapus | `1234 5678 90 \|tanpaspasi` → `1234567890` |
+| `\|angkasaja` | buang semua selain angka 0–9 | `REK-123.456 \|angkasaja` → `123456` |
+| `\|hurufsaja` | buang semua selain huruf dan spasi | `Budi123! \|hurufsaja` → `Budi` |
+| `\|ganti:-=/` | ganti semua A menjadi B, tulis A=B (B boleh kosong) | `2026-01-05 \|ganti:-=/` → `2026/01/05` |
+| `\|awalan:ID-` | teks X di depan nilai | `123 \|awalan:ID-` → `ID-123` |
+| `\|akhiran:.00` | teks X di belakang nilai | `75000 \|akhiran:.00` → `75000.00` |
+| `\|sensor:4` | ganti dengan * kecuali N karakter terakhir | `1234567890 \|sensor:4` → `******7890` |
+
+**Panjang & perataan**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|pad:14` | isi nol di kiri sampai N karakter (minus tetap di depan); lebih panjang = gagal | `75000 \|pad:10` → `0000075000` |
+| `\|kanan:30` | isi spasi di kanan sampai N karakter; lebih panjang = gagal | `Budi \|kanan:6` → `Budi␣␣` |
+| `\|kiri:10` | isi spasi di kiri sampai N karakter; lebih panjang = gagal | `Budi \|kiri:6` → `␣␣Budi` |
+| `\|potong:10` | sisanya dibuang (taruh sebelum panjang tetap agar tidak gagal) | `Budi Santoso \|potong:4` → `Budi` |
+| `\|akhir:4` | misal 4 digit terakhir nomor rekening | `1234567890 \|akhir:4` → `7890` |
+
+**Tanggal & waktu**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|tanggal:DDMMYYYY` | YYYY YY · MMMM (Januari) MMM MM M · DDDD (Senin) DDD DD D · HH mm ss | `2026-01-05 \|tanggal:DD MMMM YYYY` → `05 Januari 2026` |
+| `\|tambahhari:1` | tambah N hari (negatif = mundur); hasil YYYY-MM-DD | `2026-01-31 \|tambahhari:1` → `2026-02-01` |
+
+**Kode**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|base64` | ubah teks ke Base64 | `qa:rahasia \|base64` → `cWE6cmFoYXNpYQ==` |
+| `\|url` | encode untuk dipakai di URL / query | `Budi & Sari \|url` → `Budi%20%26%20Sari` |
+
+**Nilai kosong**
+
+| Format | Arti | Contoh |
+|---|---|---|
+| `\|kosong:-` | nilai kosong diganti X (filter lain hanya berlaku untuk nilai yang ada isinya) | `(kosong) \|kosong:-` → `-` |
+
+Jendela Format yang sama juga ada di kartu **Baca File** (format nilai yang diambil sebelum disimpan ke variabel; untuk daftar, setiap item) dan **Verify** (*Format kiri* / *Format kanan*: nilai diformat dulu baru dibandingkan, misalnya `{{nominal_file}}` sama dengan `{{nasabah.saldo}}` + format `|desimal:2|pad:14`).
+
+Format berlaku untuk semua token, termasuk `{nama kolom}` dan token acak (misal `{acak:3|pad:6}`). Nilai kosong tidak diformat. Kalau nilai bukan angka/tanggal atau lebih panjang dari panjang tetap, kartu berhenti dengan pesan yang menyebut kolom dan barisnya. Di CSV, spasi pengisi tidak diberi tanda kutip, jadi kolom berlebar tetap tetap utuh.
+
 Selain hasil Database, jenis ini juga menerima tabel dari Skenario (*Ambil tabel*), daftar biasa, dan daftar objek JSON (misalnya dari Hit API), dengan nama properti sebagai nama kolom.
 
 - **Seed:** dengan seed yang sama, datanya selalu sama di setiap run. Kalau dikosongkan, seed dipilih acak dan nilainya ditulis di log, sehingga run yang gagal bisa diulang dengan data yang persis sama.
@@ -244,7 +322,7 @@ Daftar kondisi berbentuk **kiri – operator – kanan**. Kiri dan kanan bisa be
 |---|---|
 | Teks | sama dengan, tidak sama, mengandung, tidak mengandung, diawali, diakhiri, cocok pola (regex) |
 | Angka | >, ≥, <, ≤, di antara (`10..20`) |
-| Keberadaan | kosong, tidak kosong, ada di daftar (`A, B, C` atau `{{daftar}}`), tidak ada di daftar |
+| Keberadaan | kosong, tidak kosong, ada di daftar (`A, B, C` atau `{{daftar}}`), tidak ada di daftar. Kalau sisi kiri juga daftar, *ada di daftar* berarti **semua** item kiri ada di kanan, dan *tidak ada di daftar* berarti **tidak satu pun** ada; item yang tidak cocok ditulis di log. Contoh: kiri `{{nama_di_file}}`, kanan `{{nasabah.nama}}`. |
 | Format | email, angka, tanggal (dengan format, misal `DD/MM/YYYY`), UUID, panjang = |
 | Gaya tulisan | warna = (`merah`, `hijau`, `biru`, … atau `#d92d4a`), tebal, miring, dicoret, bergaris bawah |
 | Daftar / tabel | jumlah item =, semua unik, terurut naik, terurut turun |
@@ -308,6 +386,18 @@ URL awal, lalu daftar langkah:
 Pilihan **Ambil nilai**: teks, nilai input, atribut (`href`, `class`, …), jumlah elemen yang cocok, terlihat?, aktif?, tercentang?, dan **hasil ekspresi XPath** seperti `count(//table//tbody/tr)`, `sum(//td[@class='nominal'])`, atau `normalize-space(//h1)`.
 
 Setiap langkah menunggu elemen siap sampai `STEP_TIMEOUT_MS` (bawaan 15 detik).
+
+**Screenshot**: *Di akhir skenario* (bawaan), *Setiap langkah*, atau *Hanya saat gagal*. Saat gagal, screenshot selalu diambil. Screenshot ikut masuk ke report kartu Generate Report.
+
+### Generate Report
+
+Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (`data/runs/<runId>/`); link-nya muncul di log.
+
+- **Selalu dijalankan paling akhir**, juga saat ada kartu yang gagal, jadi kegagalannya ikut tercatat. Kartu ini boleh disambung di mana saja atau tidak disambung sama sekali; sambungannya tidak mengubah urutan kartu lain.
+- Isi: ringkasan (status LULUS/GAGAL, waktu, durasi, jumlah kartu lulus/gagal/tidak dijalankan, jumlah kondisi Verify yang lolos), tabel status setiap kartu, error kartu yang gagal, **tabel kondisi Verify** (kondisi, hasil, lulus/gagal), dan **screenshot Skenario**.
+- Opsional: log setiap kartu (bawaan aktif) dan daftar variabel.
+- HTML adalah satu file mandiri (gambar dan gaya ada di dalamnya), jadi bisa langsung dibagikan. PDF berukuran A4 dengan nomor halaman.
+- Kartu yang tidak sempat dijalankan karena run berhenti ditandai *Tidak dijalankan*.
 
 ## Keamanan
 

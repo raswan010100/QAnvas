@@ -1,4 +1,5 @@
 // Tipe data workflow, dipakai bersama oleh UI dan server.
+import type { ValueFormat } from "./format";
 
 export type NodeType =
   | "start"
@@ -10,7 +11,8 @@ export type NodeType =
   | "readfile"
   | "verify"
   | "api"
-  | "job";
+  | "job"
+  | "report";
 
 export type Protocol = "sftp" | "ftp" | "ftps" | "http";
 export type Destination = "run" | "folder";
@@ -62,6 +64,8 @@ export interface GenColumn {
   /** jenis "var": nama variabel daftar/tabel dan kolom yang diambil */
   varName?: string;
   varColumn?: string;
+  /** panel "Format nilai" (semua jenis kecuali Pola), misal desimal tersirat + panjang tetap */
+  fmt?: ValueFormat;
 }
 /** Kalau data variabel lebih sedikit dari jumlah baris file */
 export type WhenShort = "blank" | "repeat" | "fail";
@@ -139,6 +143,21 @@ export interface ScenarioData {
   name: string;
   url: string;
   steps: ScenarioStep[];
+  /** screenshot: di akhir (bawaan), setelah setiap langkah, atau hanya saat gagal */
+  shots?: "end" | "each" | "fail";
+}
+
+export interface ReportData {
+  name: string;
+  /** judul di report; kosong = nama workflow */
+  title: string;
+  fileName: string;
+  html: boolean;
+  pdf: boolean;
+  /** tampilkan log setiap kartu */
+  logs: boolean;
+  /** tampilkan daftar variabel di akhir run */
+  vars: boolean;
 }
 
 export interface ReadExtract {
@@ -153,6 +172,8 @@ export interface ReadExtract {
   pattern?: string;
   text?: string;
   jsonPath?: string;
+  /** format nilai sebelum disimpan ke variabel (daftar: setiap item) */
+  fmt?: ValueFormat;
 }
 export interface ReadFileData {
   name: string;
@@ -173,6 +194,9 @@ export interface VerifyCondition {
   numFormat?: "auto" | "id" | "en";
   tolerance?: number | string;
   dateFormat?: string;
+  /** format nilai kiri / kanan sebelum dibandingkan */
+  fmtLeft?: ValueFormat;
+  fmtRight?: ValueFormat;
 }
 export interface VerifyData {
   name: string;
@@ -242,6 +266,7 @@ export interface NodeDataMap {
   verify: VerifyData;
   api: ApiData;
   job: JobData;
+  report: ReportData;
 }
 
 export interface WorkflowNode<T extends NodeType = NodeType> {

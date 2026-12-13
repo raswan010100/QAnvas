@@ -1,32 +1,47 @@
 import { ACTIONS, GET_PROPS, NEEDS_VALUE, NEEDS_VAR, NEEDS_XPATH } from "@/shared/constants";
 import type { ScenarioStep, StepAction } from "@/shared/types";
 import { Input } from "@/components/ui/input";
-import { ItemLabel } from "@/components/ui/item-card";
+import { ItemField } from "@/components/ui/item-card";
 import { Select } from "@/components/ui/select";
+
+const VALUE_EXAMPLE: Record<string, string> = {
+  open: "misal https://contoh.id/login",
+  type: "misal qa@contoh.id atau {{email}}",
+  assertText: "misal Berhasil disimpan",
+  wait: "misal 1000",
+};
 
 export function StepItem({ step, edit }: { step: ScenarioStep; edit: (patch: Partial<ScenarioStep>) => void }) {
   const a = step.action;
   return (
     <>
-      <Select value={a} options={ACTIONS} onValueChange={(v) => edit({ action: v as StepAction })} aria-label="Aksi" />
+      <ItemField label="Aksi">
+        <Select value={a} options={ACTIONS} onValueChange={(v) => edit({ action: v as StepAction })} />
+      </ItemField>
       {NEEDS_XPATH.includes(a) && (
-        <Input mono value={step.xpath} placeholder="//button[@id='submit']" aria-label="XPath" onChange={(e) => edit({ xpath: e.target.value })} />
+        <ItemField label="XPath elemen" hint={a === "get" && step.prop === "expr" ? "Isi dengan ekspresi, misal count(//table//tbody/tr) atau normalize-space(//h1)" : undefined}>
+          <Input mono value={step.xpath} placeholder="misal //button[@id='submit']" onChange={(e) => edit({ xpath: e.target.value })} />
+        </ItemField>
       )}
       {NEEDS_VALUE[a] && (
-        <Input value={step.value} placeholder={NEEDS_VALUE[a]} aria-label={NEEDS_VALUE[a]} onChange={(e) => edit({ value: e.target.value })} />
+        <ItemField label={NEEDS_VALUE[a]}>
+          <Input value={step.value} placeholder={VALUE_EXAMPLE[a] || ""} onChange={(e) => edit({ value: e.target.value })} />
+        </ItemField>
       )}
       {a === "get" && (
-        <>
-          <Select value={step.prop || "text"} options={GET_PROPS} onValueChange={(v) => edit({ prop: v })} aria-label="Yang diambil" />
-          {step.prop === "attr" && <Input value={step.attr || ""} placeholder="Nama atribut, misal href" aria-label="Atribut" onChange={(e) => edit({ attr: e.target.value })} />}
-          {step.prop === "expr" && <ItemLabel>Isi XPath dengan ekspresi, misal count(//table//tbody/tr) atau normalize-space(//h1)</ItemLabel>}
-        </>
+        <ItemField label="Yang diambil">
+          <Select value={step.prop || "text"} options={GET_PROPS} onValueChange={(v) => edit({ prop: v })} />
+        </ItemField>
+      )}
+      {a === "get" && step.prop === "attr" && (
+        <ItemField label="Nama atribut">
+          <Input value={step.attr || ""} placeholder="misal href" onChange={(e) => edit({ attr: e.target.value })} />
+        </ItemField>
       )}
       {(NEEDS_VAR.includes(a) || a === "download") && (
-        <>
-          <ItemLabel>{a === "download" ? "Simpan nama file ke variabel (opsional)" : "Simpan ke variabel"}</ItemLabel>
-          <Input value={step.var || ""} placeholder="misal harga_ui" aria-label="Nama variabel" onChange={(e) => edit({ var: e.target.value })} />
-        </>
+        <ItemField label={a === "download" ? "Simpan nama file ke variabel (opsional)" : "Simpan ke variabel"}>
+          <Input value={step.var || ""} placeholder="misal harga_ui" onChange={(e) => edit({ var: e.target.value })} />
+        </ItemField>
       )}
     </>
   );

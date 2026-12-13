@@ -10,6 +10,7 @@ export const readfileMeta: NodeMeta<"readfile"> = {
   help: {
     what: "Mengambil nilai dari file (CSV, XLSX, PDF, teks, JSON) lalu menyimpannya ke variabel.",
     tips: [
+      "“+ Tambah format” mengubah nilai sebelum disimpan ke variabel (untuk daftar: setiap item), misalnya huruf besar/kecil, pemisah ribuan, atau tanggal jadi DDMMYYYY.",
       "Pasang setelah kartu yang menghasilkan file: Download, Generate, Database, atau Skenario “Klik & download”.",
       "Kolom bisa ditulis dengan nama (total), huruf (C), atau nomor (3).",
       "Nilai yang diambil muncul di tab Variabel setelah run.",
