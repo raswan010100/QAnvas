@@ -6,21 +6,55 @@ import { chromium } from 'playwright';
 import { ACTIONS, GET_PROPS } from '@/shared/constants';
 import { interpolateDeep } from '../vars.js';
 
-export default async function scenario(node, ctx, shared) {
-  const d = node.data;
-  if (!shared.browser) {
+/** Jeda antar langkah saat browser ditampilkan, supaya prosesnya sempat terlihat. */
+const SPEED_MS = { normal: 0, slow: 500, slower: 1500 };
+
+/**
+ * Browser untuk kartu ini. Satu run memakai satu browser; kalau kartu berikutnya minta mode lain
+ * (ditampilkan ↔ tersembunyi), browser dibuka ulang dan sesi (cookie, localStorage) dipindahkan,
+ * jadi login dari skenario sebelumnya tetap terbawa.
+ */
+async function browserFor(show, shared, ctx) {
+  if (shared.browser && shared.browserShown === show) return shared.context;
+  let state;
+  if (shared.browser) {
+    state = await shared.context.storageState().catch(() => undefined);
+    await shared.browser.close().catch(() => {});
+    shared.browser = null;
+  }
+  try {
     shared.browser = await chromium.launch({
-      headless: process.env.HEADLESS !== 'false',
+      headless: !show,
       executablePath: process.env.BROWSER_PATH || undefined, // opsional: pakai Chrome yang sudah terpasang
     });
-    shared.context = await shared.browser.newContext();
+  } catch (e) {
+    if (show && /display|XServer|headed|DISPLAY/i.test(e.message)) {
+      throw new Error('Browser tidak bisa ditampilkan: komputer yang menjalankan QAnvas tidak punya layar. Matikan "Tampilkan browser" di kartu Skenario.');
+    }
+    throw e;
   }
-  const page = await shared.context.newPage();
+  shared.browserShown = show;
+  shared.context = await shared.browser.newContext(state ? { storageState: state } : {});
+  if (state) ctx.log('info', `Browser dibuka ulang (${show ? 'ditampilkan' : 'tersembunyi'}), sesi login dibawa`);
+  return shared.context;
+}
+
+export default async function scenario(node, ctx, shared) {
+  const d = node.data;
+  // HEADLESS=false di .env tetap menampilkan semua skenario (cara lama)
+  const show = !!d.show || process.env.HEADLESS === 'false';
+  const pause = show ? SPEED_MS[d.speed] ?? 0 : 0;
+  const context = await browserFor(show, shared, ctx);
+  if (show) ctx.log('info', `Browser ditampilkan${pause ? ` · jeda ${pause / 1000} dtk per langkah` : ''}`);
+  const page = await context.newPage();
+  if (show) await page.bringToFront().catch(() => {});
   page.setDefaultTimeout(Number(process.env.STEP_TIMEOUT_MS) || 15000);
   // screenshot: "end" = di akhir (bawaan), "each" = setelah setiap langkah, "fail" = hanya saat gagal
   const mode = d.shots || 'end';
   const shots = [];
   const shot = async (name, label, fullPage = true) => {
+    // sorotan elemen (saat browser ditampilkan) tidak ikut masuk screenshot
+    if (show) await page.hideHighlight().catch(() => {});
     const ok = await page.screenshot({ path: path.join(ctx.runDir, name), fullPage }).then(() => true, () => false);
     if (ok) {
       shots.push({ file: name, label });
@@ -37,6 +71,9 @@ export default async function scenario(node, ctx, shared) {
       // {{variabel}} disisipkan per langkah, jadi nilai yang baru diambil bisa langsung dipakai
       const s = interpolateDeep(d.steps[i], ctx.vars);
       const loc = s.xpath && s.prop !== 'expr' ? page.locator(`xpath=${s.xpath}`).first() : null;
+      // saat ditampilkan: sorot elemen yang akan diproses
+      if (show && loc) await loc.highlight().catch(() => {});
+      if (pause) await page.waitForTimeout(pause);
       let extra = '';
       switch (s.action) {
         case 'open':

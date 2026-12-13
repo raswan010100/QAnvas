@@ -145,6 +145,10 @@ export interface ScenarioData {
   steps: ScenarioStep[];
   /** screenshot: di akhir (bawaan), setelah setiap langkah, atau hanya saat gagal */
   shots?: "end" | "each" | "fail";
+  /** tampilkan browser saat berjalan (false/kosong = headless) */
+  show?: boolean;
+  /** jeda antar langkah saat ditampilkan */
+  speed?: "normal" | "slow" | "slower";
 }
 
 export interface ReportData {

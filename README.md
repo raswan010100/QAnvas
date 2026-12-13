@@ -387,6 +387,8 @@ Pilihan **Ambil nilai**: teks, nilai input, atribut (`href`, `class`, …), juml
 
 Setiap langkah menunggu elemen siap sampai `STEP_TIMEOUT_MS` (bawaan 15 detik).
 
+**Tampilkan browser**: centang supaya jendela browser muncul dan langkah-langkahnya terlihat saat berjalan (elemen yang sedang diproses diberi sorotan); matikan supaya berjalan tersembunyi (*headless*, bawaan). Saat ditampilkan, **Kecepatan** bisa dibuat *Pelan* (jeda 0,5 dtk per langkah) atau *Sangat pelan* (1,5 dtk). Pilihan ini per kartu: kalau dalam satu workflow ada skenario yang ditampilkan dan yang tersembunyi, browser dibuka ulang dan **sesi login tetap terbawa**. Jendela muncul di komputer yang menjalankan QAnvas; di server tanpa layar, kartu berhenti dengan pesan yang jelas. `HEADLESS=false` di `.env` tetap menampilkan semua skenario.
+
 **Screenshot**: *Di akhir skenario* (bawaan), *Setiap langkah*, atau *Hanya saat gagal*. Saat gagal, screenshot selalu diambil. Screenshot ikut masuk ke report kartu Generate Report.
 
 ### Generate Report

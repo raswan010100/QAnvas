@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { Field, Section } from "@/components/ui/field";
+import { Field, Hint, Section } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ItemCard } from "@/components/ui/item-card";
 import { listEditor } from "../shared/list";
 import { NameField } from "../shared/NameField";
@@ -17,6 +18,21 @@ export function ScenarioForm({ data, update }: NodeFormProps<"scenario">) {
       <Field label="URL awal">
         <Input type="url" value={data.url} placeholder="https://…" onChange={(e) => update((d) => void (d.url = e.target.value))} />
       </Field>
+      <Checkbox checked={!!data.show} onChange={(v) => update((d) => void (d.show = v))}>
+        <b>Tampilkan browser</b> saat skenario berjalan (matikan = berjalan tersembunyi / headless)
+      </Checkbox>
+      {data.show && (
+        <>
+          <Field label="Kecepatan">
+            <Select
+              value={data.speed ?? "normal"}
+              options={{ normal: "Normal", slow: "Pelan (jeda 0,5 dtk per langkah)", slower: "Sangat pelan (jeda 1,5 dtk per langkah)" }}
+              onValueChange={(v) => update((d) => void (d.speed = v as typeof d.speed))}
+            />
+          </Field>
+          <Hint>Jendela browser muncul di komputer yang menjalankan QAnvas (npm run dev), dan elemen yang sedang diproses diberi sorotan.</Hint>
+        </>
+      )}
       <Field label="Screenshot">
         <Select
           value={data.shots ?? "end"}
