@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
 import type { WorkflowSummary } from "@/shared/types";
-import { ImportExportDialog, type DialogMode } from "./ImportExportDialog";
+import { ImportDialog } from "./ImportDialog";
+import { downloadWorkflow } from "@/lib/workflow-file";
 import { ThemeMenu } from "./ThemeMenu";
 
 const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Menyimpan…", saved: "Tersimpan", error: "Gagal simpan" };
@@ -18,7 +19,8 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
   const saveState = useEditor((s) => s.saveState);
   const running = useEditor((s) => s.running);
   const setName = useEditor((s) => s.setName);
-  const [dialog, setDialog] = useState<DialogMode>(null);
+  const [importing, setImporting] = useState(false);
+  const log = useEditor((s) => s.log);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function open(id: string) {
@@ -64,14 +66,20 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
       <Button variant="onAccent" onClick={onHelp} title="Cara memakai QAnvas"><CircleHelp className="size-4" />Panduan</Button>
       <Button variant="onAccent" onClick={create} title="Buat workflow kosong baru">+ Baru</Button>
       <Button variant="onAccent" onClick={remove} title="Hapus workflow ini (klik dua kali)">{confirmDelete ? "Klik lagi untuk hapus" : "Hapus"}</Button>
-      <Button variant="onAccent" onClick={() => setDialog("export")} title="Salin workflow sebagai JSON (tanpa password)">Export</Button>
-      <Button variant="onAccent" onClick={() => setDialog("import")} title="Tempel JSON workflow">Import</Button>
+      <Button
+        variant="onAccent"
+        onClick={() => log("ok", `Workflow diekspor ke file ${downloadWorkflow(workflow)} (tanpa password/token).`)}
+        title="Unduh workflow sebagai file .json (tanpa password/token)"
+      >
+        Export
+      </Button>
+      <Button variant="onAccent" onClick={() => setImporting(true)} title="Buka workflow dari file .json">Import</Button>
       <ThemeMenu />
       <Button variant="inverse" onClick={run} disabled={running} title="Simpan lalu jalankan workflow dari kartu Start">
         <Play className="size-4" />
         {running ? "Berjalan…" : "Jalankan"}
       </Button>
-      <ImportExportDialog mode={dialog} onClose={() => setDialog(null)} />
+      <ImportDialog open={importing} onClose={() => setImporting(false)} flush={flush} />
     </header>
   );
 }

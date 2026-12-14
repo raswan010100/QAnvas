@@ -55,7 +55,7 @@ src/
 │       └── db/test/                    tes koneksi Database
 ├── components/
 │   ├── ui/                           ← komponen dasar: Button, Input, Select, Field, Segmented, ItemCard, Dialog, …
-│   ├── editor/                       ← EditorApp (tata letak), Toolbar, dialog Import/Export
+│   ├── editor/                       ← EditorApp (tata letak), Toolbar, dialog Import
 │   ├── canvas/                       ← Canvas (geser, drop, kabel), NodeCard, Wires, Palette
 │   ├── panels/                       ← PropertyPanel, LogPanel, VariableHint (chip {{variabel}})
 │   └── nodes/                        ← satu folder per kartu
@@ -409,7 +409,7 @@ Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (
 
 - Password, token (Hit API), dan passphrase (Hit Job) diisi langsung di kartu dan disimpan apa adanya di `data/workflows/*.json`. Folder `data/` sudah masuk `.gitignore`; jangan dibagikan atau di-commit.
 - API tidak pernah mengirim password, token, atau passphrase ke browser; yang dikirim hanya `********`. Untuk menggantinya, ketik ulang di kartu.
-- Export JSON tidak menyertakan password, token, atau passphrase. Header yang Anda isi sendiri (misal `Authorization`) tetap ikut, jadi untuk token lebih aman memakai pilihan Autentikasi.
+- **Export** mengunduh workflow sebagai file `.json` (nama file dari nama workflow) tanpa password, token, atau passphrase. **Import** membaca file `.json` (pilih atau seret ke jendela), menampilkan ringkasan isinya, lalu bisa dibuat sebagai **workflow baru** atau **mengganti isi** workflow yang sedang dibuka. Header yang Anda isi sendiri (misal `Authorization`) tetap ikut, jadi untuk token lebih aman memakai pilihan Autentikasi.
 - Teks pada langkah **Isi teks** (misalnya password login aplikasi yang diuji) disimpan apa adanya di file workflow.
 - Aplikasi ini **belum punya login**. Jalankan hanya di komputer sendiri atau jaringan internal. Jangan dibuka ke internet sebelum ditambah autentikasi.
 
