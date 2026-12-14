@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Canvas } from "@/components/canvas/Canvas";
 import { Palette } from "@/components/canvas/Palette";
 import { LogPanel } from "@/components/panels/LogPanel";
@@ -13,9 +13,26 @@ import { GettingStarted } from "@/components/canvas/GettingStarted";
 import { HelpDialog } from "./HelpDialog";
 import { Toolbar } from "./Toolbar";
 
-export default function EditorApp({ initial, list: initialList }: { initial: Workflow; list: WorkflowSummary[] }) {
-  // isi store sekali, sebelum render pertama
-  useState(() => useEditor.getState().load(initial));
+type Props = { initial: Workflow; list: WorkflowSummary[] };
+
+/**
+ * Isi store dengan workflow ini dulu (sebelum layar digambar), baru tampilkan editor.
+ * Mengisi store di tengah render memicu peringatan React karena komponen workflow
+ * sebelumnya masih terpasang saat berpindah workflow.
+ */
+export default function EditorRoot(props: Props) {
+  // isi store sebelumnya; editor tampil setelah isinya diganti workflow ini
+  const [before] = useState(() => useEditor.getState().workflow);
+  const current = useEditor((s) => s.workflow);
+  useLayoutEffect(() => {
+    useEditor.getState().load(props.initial);
+    // key di Editor.tsx membuat komponen ini dipasang ulang untuk setiap workflow
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return current !== before ? <EditorApp {...props} /> : null;
+}
+
+function EditorApp({ initial, list: initialList }: Props) {
   const [list, setList] = useState(initialList);
 
   useEffect(() => useEditor.getState().restoreVars(), []);

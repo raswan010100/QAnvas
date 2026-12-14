@@ -63,7 +63,7 @@ Isi data setelahnya: 110 nasabah (81 AKTIF, 26 NONAKTIF, 3 BLOKIR), 28 di cabang
 | Password | `qa_rahasia` | `qa_rahasia` |
 | SSL | mati | mati |
 
-Tekan **Tes koneksi** untuk memastikan. Atau langsung **Import** file `contoh-workflow.json` (tombol Import di toolbar, tempel isinya), lalu tekan **Jalankan**.
+Tekan **Tes koneksi** untuk memastikan. Atau langsung **Import** file `contoh-workflow.json` (tombol Import di toolbar → pilih file → **Buat workflow baru**), lalu tekan **Jalankan**.
 
 ## Contoh query
 
