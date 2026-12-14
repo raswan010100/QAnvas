@@ -55,6 +55,8 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
 
   function onPointerDown(e: React.PointerEvent) {
     const target = e.target as HTMLElement;
+    // tombol ▶ di kartu Start: biarkan jadi klik biasa, jangan mulai geser kartu
+    if (target.closest("[data-run]")) return;
     const nodeEl = target.closest<HTMLElement>("[data-node]");
     const id = nodeEl?.dataset.node;
     setWireMenu(null);

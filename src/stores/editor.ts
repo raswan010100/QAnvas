@@ -29,6 +29,8 @@ interface EditorState {
   revision: number;
 
   running: boolean;
+  /** kartu Start yang sedang dijalankan */
+  runningStart: string | null;
   status: Record<string, NodeStatus>;
   logs: LogEntry[];
   vars: Record<string, RunVar>;
@@ -51,7 +53,7 @@ interface EditorState {
   setView: (view: { pan: { x: number; y: number }; zoom: number }) => void;
   setSaveState: (s: SaveState) => void;
 
-  startRun: () => void;
+  startRun: (startId: string) => void;
   finishRun: () => void;
   log: (level: LogLevel, msg: string, t?: number) => void;
   setNodeStatus: (id: string, status: NodeStatus) => void;
@@ -82,6 +84,7 @@ export const useEditor = create<EditorState>((set, get) => {
     saveState: "idle",
     revision: 0,
     running: false,
+    runningStart: null,
     status: {},
     logs: [],
     vars: {},
@@ -93,7 +96,7 @@ export const useEditor = create<EditorState>((set, get) => {
         revision: 0,
         saveState: "idle",
         status: {},
-        logs: [{ t: Date.now(), level: "info", msg: "Siap. Tekan “Jalankan” untuk mengeksekusi workflow." }],
+        logs: [{ t: Date.now(), level: "info", msg: "Siap. Tekan ▶ di kartu Start untuk menjalankan workflow." }],
         vars: {},
       }),
 
@@ -155,13 +158,13 @@ export const useEditor = create<EditorState>((set, get) => {
     setView: ({ pan, zoom }) => set({ pan, zoom }),
     setSaveState: (saveState) => set({ saveState }),
 
-    startRun: () => set({ running: true, status: {}, logs: [], vars: {} }),
+    startRun: (startId) => set({ running: true, runningStart: startId, status: {}, logs: [], vars: {} }),
     finishRun: () => {
       const { workflow, vars } = get();
       try {
         localStorage.setItem(varsKey(workflow.id), JSON.stringify(vars));
       } catch {}
-      set({ running: false });
+      set({ running: false, runningStart: null });
     },
     log: (level, msg, t = Date.now()) => set((s) => ({ logs: [...s.logs, { t, level, msg }] })),
     setNodeStatus: (id, status) => set((s) => ({ status: { ...s.status, [id]: status } })),

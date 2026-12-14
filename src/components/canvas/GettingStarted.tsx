@@ -36,7 +36,7 @@ export function GettingStarted({ onOpenHelp }: { onOpenHelp: () => void }) {
         <li>Seret kartu dari daftar kiri ke kanvas.</li>
         <li>Tarik titik bulat di kanan kartu ke kartu berikutnya.</li>
         <li>Klik kartu untuk mengisi detailnya di panel kanan.</li>
-        <li>Tekan <b className="text-ink">Jalankan</b>, lalu lihat hasilnya di Log.</li>
+        <li>Tekan <b className="text-ink">▶</b> di kartu Start, lalu lihat hasilnya di Log.</li>
       </ol>
       <div className="mt-3 flex gap-2">
         <Button size="sm" variant="primary" onClick={onOpenHelp}>Panduan lengkap</Button>

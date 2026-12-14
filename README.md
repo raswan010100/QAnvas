@@ -91,8 +91,8 @@ data/                                 ← dibuat otomatis, sudah di .gitignore
 ## Cara kerja
 
 1. Editor (client) memuat workflow dari halaman server, lalu menyimpannya otomatis lewat `PUT /api/workflows/:id` setiap ada perubahan.
-2. Tombol **Jalankan** menyimpan dulu, lalu memanggil `POST /api/workflows/:id/run`.
-3. `server/engine/runner.js` mencari kartu **Start**, mengikuti sambungan, dan mengurutkan kartu secara topologis. Kartu yang tidak tersambung ke Start tidak ikut dijalankan.
+2. Tombol **▶ di kartu Start** menyimpan dulu, lalu memanggil `POST /api/workflows/:id/run` dengan body `{ "startId": "<id kartu Start>" }`.
+3. `server/engine/runner.js` mulai dari kartu Start itu, mengikuti sambungan, dan mengurutkan kartu secara topologis. Kartu yang tidak tersambung ke Start itu tidak ikut dijalankan. Tanpa `startId`, semua kartu Start dijalankan bersama.
 4. Setiap kartu divalidasi dengan `shared/validate.ts` (aturan yang sama dengan tanda ⚠ di UI), lalu dieksekusi.
 5. Log, status kartu, dan variabel dikirim langsung ke editor lewat SSE (`GET /api/runs/:id/events`).
 
@@ -166,7 +166,7 @@ TRF_{{tahun}}{{bulan}}{{hari}}_{{jam}}{{menit}}{{detik}}.csv
 Tombol **Variabel** di toolbar membuka daftar variabel yang berlaku untuk semua kartu sejak awal run (tanpa perlu disambung), misalnya `folder_tujuan`, `host_sftp`, atau `kode_bank`.
 
 - Nilai boleh memakai variabel bawaan dan variabel di atasnya, misal `{{folder_dasar}}/{{hari_ini|tanggal:YYYYMMDD}}`.
-- **Profil lingkungan** (misal DEV, SIT, UAT): setiap variabel bisa punya nilai berbeda per profil. Kolom profil yang kosong memakai nilai bawaan. Profil yang dipakai dipilih di toolbar sebelum **Jalankan**, dan tersedia sebagai `{{profil}}`.
+- **Profil lingkungan** (misal DEV, SIT, UAT): setiap variabel bisa punya nilai berbeda per profil. Kolom profil yang kosong memakai nilai bawaan. Profil yang dipakai dipilih di toolbar sebelum menjalankan, dan tersedia sebagai `{{profil}}`.
 - **Rahasia**: nilai tidak dikirim ke browser (yang terlihat `********`), tidak ikut Export, dan disamarkan `••••••` di log dan tab Variabel.
 - Variabel workflow tersimpan di file workflow dan ikut Export/Import (kecuali nilai rahasia).
 
@@ -180,6 +180,12 @@ Membuat atau mengubah variabel di tengah alur. Setiap baris berisi nama variabel
 - Nama yang sama menimpa nilai sebelumnya, termasuk variabel workflow. Nama variabel bawaan tidak boleh dipakai.
 
 ## Kartu
+
+### Start
+
+Titik awal run. Tekan **▶** di kartu Start untuk menyimpan lalu menjalankan semua kartu yang tersambung ke Start itu (langsung atau lewat kartu lain). Selama run berjalan, tombolnya berputar dan toolbar menampilkan *Berjalan dari …*.
+
+Satu workflow boleh punya beberapa kartu Start, misalnya *Start login* dan *Start transfer*, masing-masing dengan alurnya sendiri. Yang dijalankan hanya alur milik Start yang ditekan, termasuk kartu Generate Report yang tersambung ke alur itu. Kartu yang tersambung ke dua Start ikut jalan dari keduanya. Variabel workflow dan profil di toolbar berlaku untuk semua Start.
 
 ### Upload File
 

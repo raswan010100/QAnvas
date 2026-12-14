@@ -29,12 +29,23 @@ const LAZY = new Set(['scenario', 'database', 'verify', 'setvar']);
 // runId -> run, disimpan di globalThis supaya tetap satu walau modul dimuat ulang (hot reload / beberapa route)
 export const runs = (globalThis.__qaflowRuns ??= new Map());
 
-/** Urutan eksekusi: BFS dari kartu Start (atau kartu tanpa input jika tidak ada Start). */
-export function executionOrder(wf) {
+/**
+ * Kartu awal run. startId = kartu Start yang dipilih (tombol ▶ di kartu itu).
+ * Tanpa startId: semua kartu Start (atau kartu tanpa input jika tidak ada Start).
+ */
+function runRoots(wf, startId) {
+  if (startId) {
+    const start = wf.nodes.find((n) => n.id === startId);
+    if (!start || start.type !== 'start') throw new Error('Kartu Start yang dipilih tidak ditemukan (mungkin sudah dihapus)');
+    return [start];
+  }
+  const starts = wf.nodes.filter((n) => n.type === 'start');
+  return starts.length ? starts : wf.nodes.filter((n) => !wf.edges.some((e) => e.to === n.id));
+}
+
+/** Id semua kartu yang terjangkau dari roots lewat sambungan. */
+function reachable(wf, roots) {
   const byId = new Map(wf.nodes.map((n) => [n.id, n]));
-  let roots = wf.nodes.filter((n) => n.type === 'start');
-  if (!roots.length) roots = wf.nodes.filter((n) => !wf.edges.some((e) => e.to === n.id));
-  // 1) kartu yang terjangkau dari root
   const reach = new Set();
   const bfs = [...roots];
   while (bfs.length) {
@@ -43,6 +54,14 @@ export function executionOrder(wf) {
     reach.add(n.id);
     wf.edges.filter((e) => e.from === n.id).forEach((e) => bfs.push(byId.get(e.to)));
   }
+  return reach;
+}
+
+/** Urutan eksekusi: semua kartu yang tersambung ke kartu Start yang dipilih, dalam urutan topologis. */
+export function executionOrder(wf, startId) {
+  const byId = new Map(wf.nodes.map((n) => [n.id, n]));
+  // 1) kartu yang terjangkau dari kartu Start
+  const reach = reachable(wf, runRoots(wf, startId));
   // 2) urutan topologis (Kahn): kartu jalan setelah semua kartu sebelumnya selesai
   const edges = wf.edges.filter((e) => reach.has(e.from) && reach.has(e.to));
   const indeg = new Map([...reach].map((id) => [id, 0]));
@@ -62,9 +81,16 @@ export function executionOrder(wf) {
   return out.filter((n) => !FINAL.has(n.type));
 }
 
-export function startRun(wf) {
+/**
+ * @param {any} wf
+ * @param {{ startId?: string | null }} [opts] startId = kartu Start yang dipilih
+ */
+export function startRun(wf, opts = {}) {
+  const startId = opts.startId ?? null;
   const run = {
     id: newId(),
+    /** kartu Start yang dipilih; null = semua kartu Start */
+    startId,
     workflowId: wf.id,
     workflowName: wf.name,
     status: 'running',
@@ -176,8 +202,9 @@ async function execute(run, wf) {
   let order = [];
   try {
     loadWorkflowVars(wf, ctx, run, secrets);
-    order = executionOrder(wf);
-    ctx.log('info', `Mulai "${wf.name}" — ${order.length} kartu`);
+    order = executionOrder(wf, run.startId);
+    const start = run.startId && wf.nodes.find((n) => n.id === run.startId);
+    ctx.log('info', `Mulai "${wf.name}"${start ? ` dari "${start.data?.name || 'Start'}"` : ''} — ${order.length} kartu`);
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
     for (const node of order) await runNode(node);
     if (ctx.softFailures.length) {
@@ -202,8 +229,14 @@ async function execute(run, wf) {
   try {
     if (ctx.browser) await ctx.browser.close().catch(() => {});
     ctx.browser = null;
-    // kartu Report: selalu jalan paling akhir, berdasarkan hasil di atas
-    const finals = wf.nodes.filter((n) => FINAL.has(n.type));
+    // kartu Report yang tersambung ke kartu Start ini: selalu jalan paling akhir, berdasarkan hasil di atas
+    let finals = [];
+    try {
+      const reach = reachable(wf, runRoots(wf, run.startId));
+      finals = wf.nodes.filter((n) => FINAL.has(n.type) && reach.has(n.id));
+    } catch {
+      // kartu Start tidak ditemukan: sudah dilaporkan di atas
+    }
     if (finals.length) {
       run.finishedAt = new Date().toISOString();
       for (const node of finals) {
