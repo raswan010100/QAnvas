@@ -68,8 +68,6 @@ const rules: Rules = {
         if (c.kind === "number" && Number(c.min) > Number(c.max)) p.push(`${n}: min lebih besar dari max`);
         if (c.kind === "date" && ((c.from && isNaN(+new Date(c.from))) || (c.to && isNaN(+new Date(c.to))))) p.push(`${n}: tanggal tidak valid`);
       });
-      const names = cols.map((c) => String(c.name || "").trim()).filter(Boolean);
-      if (new Set(names).size !== names.length) p.push("ada nama kolom yang sama");
     }
     if (d.dest === "folder" && blank(d.localPath)) p.push("folder tujuan kosong");
     return p;

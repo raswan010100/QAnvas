@@ -64,6 +64,10 @@ export default async function generate(node, ctx, shared) {
   const data = generateData(d, { vars: ctx.vars });
   if (d.mode !== 'manual') {
     ctx.log('info', `Seed ${data.seed} · ${data.rows.length} baris · ${data.headers.length} kolom`);
+    // nama kolom kembar tetap diizinkan (file tetap dibuat), cukup diberi peringatan
+    const seen = new Set();
+    const dupes = [...new Set(data.headers.map((h) => String(h ?? '').trim()).filter((h) => h && (seen.has(h) || !seen.add(h))))];
+    if (dupes.length) ctx.log('warn', `Ada nama kolom yang sama: ${dupes.join(', ')}. File tetap dibuat; token {nama kolom} di Pola memakai kolom terakhir yang bernama sama.`);
     data.sources.forEach((s) => ctx.log('info', `Data dari {{${s.name}}}: ${s.count} baris`));
     data.notes.forEach((n) => ctx.log('warn', n));
     if (!data.rows.length) ctx.log('warn', 'Variabel tidak berisi data, file hanya berisi nama kolom');
