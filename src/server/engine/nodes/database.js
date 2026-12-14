@@ -24,7 +24,7 @@ function saveToVar(q, r, ctx) {
   if (!r.columns) throw new Error(`mode "${mode}" butuh query SELECT`);
   const idx = () => {
     if (!q.saveColumn) return 0;
-    const i = r.columns.findIndex((c) => c.toLowerCase() === String(q.saveColumn).toLowerCase());
+    const i = r.columns.findLastIndex((c) => c.toLowerCase() === String(q.saveColumn).toLowerCase());
     if (i < 0) throw new Error(`kolom "${q.saveColumn}" tidak ada di hasil (kolom: ${r.columns.join(', ')})`);
     return i;
   };

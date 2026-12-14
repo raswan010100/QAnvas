@@ -33,14 +33,17 @@ export function toRowTable(value: unknown): RowTable | null {
   return { columns: [LIST_COLUMN], rows: value.map((v) => [v]), list: true };
 }
 
-/** Posisi kolom (huruf besar/kecil diabaikan). Kolom kosong boleh kalau tabelnya hanya punya satu kolom. */
+/**
+ * Posisi kolom (huruf besar/kecil diabaikan). Kolom kosong boleh kalau tabelnya hanya punya satu kolom.
+ * Kalau ada beberapa kolom bernama sama, yang terakhir yang dipakai.
+ */
 export function columnIndex(table: RowTable, name: string | undefined, label: string): number {
   const want = String(name ?? "").trim();
   if (!want) {
     if (table.columns.length === 1) return 0;
     throw new Error(`${label}: pilih kolom yang diambil (kolom yang ada: ${table.columns.join(", ")})`);
   }
-  const i = table.columns.findIndex((c) => c.toLowerCase() === want.toLowerCase());
+  const i = table.columns.findLastIndex((c) => c.toLowerCase() === want.toLowerCase());
   if (i < 0) throw new Error(`${label}: kolom "${want}" tidak ada (kolom yang ada: ${table.columns.join(", ") || "-"})`);
   return i;
 }

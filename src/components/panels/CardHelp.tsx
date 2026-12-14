@@ -37,7 +37,7 @@ export function CardHelp({ type }: { type: NodeType }) {
       </summary>
       <p className="mt-1.5">{meta.help.what}</p>
       <ul className="mt-1.5 list-disc space-y-1 pl-4 text-muted">
-        {meta.help.tips.map((t) => <li key={t}>{t}</li>)}
+        {meta.help.tips.map((t) => <li key={t} className="break-words [overflow-wrap:anywhere]">{t}</li>)}
       </ul>
     </details>
   );

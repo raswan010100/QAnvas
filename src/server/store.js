@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SECRET_FIELDS } from '@/shared/constants';
+import { CURRENT_SYNTAX, upgradeWorkflow } from '@/shared/migrate';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const dirs = {
@@ -40,7 +41,8 @@ export async function listWorkflows() {
 export async function getWorkflow(id) {
   if (!isSafeId(id)) return null;
   try {
-    return JSON.parse(await fs.readFile(wfPath(id), 'utf8'));
+    // workflow lama ({acak:13} di Pola) langsung diubah ke sintaks {{ }}
+    return upgradeWorkflow(JSON.parse(await fs.readFile(wfPath(id), 'utf8')));
   } catch (e) {
     if (e.code === 'ENOENT') return null;
     throw e;
@@ -51,6 +53,7 @@ export async function getWorkflow(id) {
 export function toPublic(wf) {
   return {
     ...wf,
+    vars: (wf.vars || []).map((v) => (v.secret ? maskVar(v) : v)),
     nodes: wf.nodes.map((n) => {
       if (!n.data) return n;
       const data = { ...n.data };
@@ -60,9 +63,33 @@ export function toPublic(wf) {
   };
 }
 
+/** Variabel rahasia: nilai bawaan dan nilai per profil diganti MASK. */
+const maskVar = (v) => ({
+  ...v,
+  value: v.value ? MASK : '',
+  values: Object.fromEntries(Object.entries(v.values || {}).map(([k, x]) => [k, x ? MASK : ''])),
+});
+
+/** Variabel workflow dari browser: MASK = pertahankan nilai lama (dicocokkan lewat nama). */
+function cleanVars(input, prev) {
+  const old = new Map((prev || []).map((v) => [v.name, v]));
+  return (Array.isArray(input) ? input : []).slice(0, 500).map((v) => {
+    const before = old.get(String(v.name));
+    const keep = (x, prevX) => (x === MASK ? prevX || '' : String(x ?? ''));
+    const values = Object.fromEntries(
+      Object.entries(v.values && typeof v.values === 'object' ? v.values : {}).map(([k, x]) => [String(k), keep(x, before?.values?.[k])]),
+    );
+    return { name: String(v.name ?? '').trim(), value: keep(v.value, before?.value), values, secret: !!v.secret };
+  });
+}
+
+const cleanProfiles = (p) => [...new Set((Array.isArray(p) ? p : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 20);
+
 /** Simpan workflow. Rahasia diisi langsung di kartu; MASK berarti pertahankan nilai lama. */
 export async function saveWorkflow(id, input) {
   await ready();
+  // tanpa keterangan sintaks dianggap sudah baru; syntax: 1 (misal file lama) dikonversi dulu
+  if (input.syntax !== undefined && input.syntax < CURRENT_SYNTAX) input = upgradeWorkflow(input);
   const prev = await getWorkflow(id);
   const prevNodes = new Map((prev?.nodes || []).map((n) => [n.id, n]));
   const nodes = (input.nodes || []).map((n) => {
@@ -77,6 +104,10 @@ export async function saveWorkflow(id, input) {
     name: String(input.name || 'Workflow tanpa nama').slice(0, 120),
     nodes,
     edges: (input.edges || []).map((e) => ({ from: String(e.from), to: String(e.to) })),
+    vars: cleanVars(input.vars, prev?.vars),
+    profiles: cleanProfiles(input.profiles),
+    profile: String(input.profile || ''),
+    syntax: CURRENT_SYNTAX,
     createdAt: prev?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };

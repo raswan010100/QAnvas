@@ -12,9 +12,11 @@ import { scenarioMeta } from "./scenario/meta";
 import { apiMeta } from "./api/meta";
 import { jobMeta } from "./job/meta";
 import { reportMeta } from "./report/meta";
+import { setvarMeta } from "./setvar/meta";
 
 export const NODE_METAS: { [T in NodeType]: NodeMeta<T> } = {
   start: startMeta,
+  setvar: setvarMeta,
   upload: uploadMeta,
   download: downloadMeta,
   generate: generateMeta,

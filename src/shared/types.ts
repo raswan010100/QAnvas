@@ -1,5 +1,6 @@
 // Tipe data workflow, dipakai bersama oleh UI dan server.
 import type { ValueFormat } from "./format";
+import type { WorkflowVar } from "./wfvars";
 
 export type NodeType =
   | "start"
@@ -12,7 +13,8 @@ export type NodeType =
   | "verify"
   | "api"
   | "job"
-  | "report";
+  | "report"
+  | "setvar";
 
 export type Protocol = "sftp" | "ftp" | "ftps" | "http";
 export type Destination = "run" | "folder";
@@ -155,6 +157,18 @@ export interface ScenarioData {
   speed?: "normal" | "slow" | "slower";
 }
 
+export interface SetVarItem {
+  var: string;
+  /** sintaks lama (sebelum semuanya {{ }}); diabaikan dan dihapus saat workflow dikonversi */
+  mode?: "text" | "pattern";
+  value: string;
+  fmt?: ValueFormat;
+}
+export interface SetVarData {
+  name: string;
+  items: SetVarItem[];
+}
+
 export interface ReportData {
   name: string;
   /** judul di report; kosong = nama workflow */
@@ -275,6 +289,7 @@ export interface NodeDataMap {
   api: ApiData;
   job: JobData;
   report: ReportData;
+  setvar: SetVarData;
 }
 
 export interface WorkflowNode<T extends NodeType = NodeType> {
@@ -294,6 +309,13 @@ export interface Workflow {
   name: string;
   nodes: WorkflowNode[];
   edges: Edge[];
+  /** variabel workflow (menu Variabel), berlaku untuk semua kartu */
+  vars?: WorkflowVar[];
+  /** profil lingkungan, misal ["DEV", "UAT"]; profile = yang dipakai saat run */
+  profiles?: string[];
+  profile?: string;
+  /** versi sintaks isian (2 = semua {{ }}); workflow lama dikonversi saat dibuka */
+  syntax?: number;
   createdAt?: string;
   updatedAt?: string;
 }

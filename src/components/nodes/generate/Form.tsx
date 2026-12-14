@@ -18,12 +18,12 @@ import { MapFromVariable } from "./MapFromVariable";
 import { generateMeta } from "./meta";
 import { useTableVars } from "./vars";
 
-/** Nama variabel yang dipakai kolom "Dari variabel" dan token {variabel.kolom}. */
+/** Nama variabel yang dipakai kolom "Dari variabel" dan {{variabel.kolom}} di Teks / pola. */
 function usedVars(data: GenerateData) {
   const names = new Set<string>();
   for (const c of data.columns) {
     if (c.kind === "var" && c.varName) names.add(c.varName);
-    if (c.kind === "pattern") for (const m of String(c.value ?? "").matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\.[^{}]+\}/g)) names.add(m[1]);
+    if (c.kind === "pattern" || c.kind === "fixed") for (const m of String(c.value ?? "").matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.[A-Za-z0-9_]+\s*(?:\|[^{}]*)?\}\}/g)) names.add(m[1]);
   }
   return [...names];
 }
@@ -113,14 +113,14 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
                   <Input className="font-semibold" value={c.name} placeholder="misal no_rekening" onChange={(e) => cols.edit(i, { name: e.target.value })} />
                 </ItemField>
                 <ItemField label="Jenis isi">
-                  <Select value={c.kind} options={COLUMN_KINDS} onValueChange={(v) => cols.edit(i, { kind: v as ColumnKind })} />
+                  <Select value={c.kind === "fixed" ? "pattern" : c.kind} options={COLUMN_KINDS} onValueChange={(v) => cols.edit(i, { kind: v as ColumnKind })} />
                 </ItemField>
                 <ColumnFields col={c} previous={data.columns.slice(0, i).map((x) => x.name)} edit={(patch) => cols.edit(i, patch)} />
-                {c.kind !== "pattern" && c.kind !== "date" && <ColumnFormat col={c} edit={(patch) => cols.edit(i, patch)} />}
+                {c.kind !== "date" && <ColumnFormat col={c} edit={(patch) => cols.edit(i, patch)} />}
               </ItemCard>
             ))}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "fixed", value: "" })}>+ Kolom</Button>
+              <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "pattern", value: "" })}>+ Kolom</Button>
               <MapFromVariable update={update} />
             </div>
           </>

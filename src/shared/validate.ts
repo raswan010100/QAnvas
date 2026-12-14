@@ -3,7 +3,8 @@ import {
   CHECKS, CHECK_NEEDS_VALUE, CHECK_NUMERIC, DB_TYPES, NEEDS_VALUE, NEEDS_VAR, NEEDS_XPATH,
   NO_RIGHT, OPS, READ_MODES, ACTIONS, HTTP_METHODS, API_SAVE_SOURCES, JOB_SAVE_SOURCES,
 } from "./constants";
-import { parsePattern } from "./pattern";
+import { GENERATOR_NAMES, parsePattern } from "./pattern";
+import { BUILTIN_NAMES } from "./wfvars";
 import { isReadOnlySql } from "./sql";
 import type { NodeDataMap, NodeType, WorkflowNode } from "./types";
 
@@ -11,7 +12,12 @@ export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const hasVar = (v: unknown) => /\{\{/.test(String(v ?? ""));
 const blank = (v: unknown) => String(v ?? "").trim() === "";
 const badVar = (v: unknown) => !VAR_NAME.test(String(v ?? ""));
-const varMsg = (v: unknown, where: string) => `nama variabel ${where} ${blank(v) ? "kosong" : "tidak valid"}`;
+const varMsg = (v: unknown, where: string) =>
+  GENERATOR_NAMES.has(String(v ?? "").trim())
+    ? `nama variabel ${where} "${String(v).trim()}" dipakai untuk pembuat nilai {{${String(v).trim()}:…}}, pakai nama lain`
+    : `nama variabel ${where} ${blank(v) ? "kosong" : "tidak valid"}`;
+/** Nama untuk variabel baru: harus valid dan bukan nama pembuat nilai (acak, urut, …). */
+const badNewVar = (v: unknown) => badVar(v) || GENERATOR_NAMES.has(String(v ?? "").trim());
 
 type Rules = { [T in NodeType]: (d: NodeDataMap[T]) => string[] };
 
@@ -60,9 +66,8 @@ const rules: Rules = {
         const n = `kolom ${i + 1}`;
         if (blank(c.name)) p.push(`nama ${n} kosong`);
         if (c.kind === "list" && !String(c.value || "").split(",").some((s) => s.trim())) p.push(`daftar pilihan ${n} kosong`);
-        if (c.kind === "pattern") {
-          if (blank(c.value)) p.push(`pola ${n} kosong`);
-          else parsePattern(String(c.value), cols.slice(0, i).map((x) => x.name)).errors.forEach((e) => p.push(`${n}: ${e}`));
+        if (c.kind === "pattern" || c.kind === "fixed") {
+          parsePattern(String(c.value ?? ""), cols.slice(0, i).map((x) => x.name)).errors.forEach((e) => p.push(`${n}: ${e}`));
         }
         if (c.kind === "var" && badVar(c.varName)) p.push(`${n}: nama variabel belum diisi atau tidak valid`);
         if (c.kind === "number" && Number(c.min) > Number(c.max)) p.push(`${n}: min lebih besar dari max`);
@@ -91,7 +96,7 @@ const rules: Rules = {
       if (q.check && !(q.check in CHECKS)) p.push(`cek ${n} tidak dikenal`);
       if (CHECK_NEEDS_VALUE.includes(q.check) && blank(q.expect)) p.push(`nilai cek ${n} kosong`);
       if (CHECK_NUMERIC.includes(q.check) && !blank(q.expect) && !hasVar(q.expect) && isNaN(Number(q.expect))) p.push(`nilai cek ${n} harus angka`);
-      if (!blank(q.saveVar) && badVar(q.saveVar)) p.push(varMsg(q.saveVar, n));
+      if (!blank(q.saveVar) && badNewVar(q.saveVar)) p.push(varMsg(q.saveVar, n));
     });
     if ((d.saveAs === "csv" || d.saveAs === "xlsx") && d.dest === "folder" && blank(d.localPath)) p.push("folder tujuan kosong");
     return p;
@@ -105,8 +110,8 @@ const rules: Rules = {
       if (!(s.action in ACTIONS)) p.push(`aksi ${n} tidak dikenal`);
       if (NEEDS_XPATH.includes(s.action) && blank(s.xpath)) p.push(`XPath ${n} kosong`);
       if (NEEDS_VALUE[s.action] && blank(s.value)) p.push(`${NEEDS_VALUE[s.action]} ${n} kosong`);
-      if (NEEDS_VAR.includes(s.action) && badVar(s.var)) p.push(varMsg(s.var, n));
-      if (s.action === "download" && !blank(s.var) && badVar(s.var)) p.push(varMsg(s.var, n));
+      if (NEEDS_VAR.includes(s.action) && badNewVar(s.var)) p.push(varMsg(s.var, n));
+      if (s.action === "download" && !blank(s.var) && badNewVar(s.var)) p.push(varMsg(s.var, n));
       if (s.action === "get" && s.prop === "attr" && blank(s.attr)) p.push(`nama atribut ${n} kosong`);
     });
     return p;
@@ -119,7 +124,7 @@ const rules: Rules = {
     if (!xs.length) p.push("belum ada nilai yang diambil");
     xs.forEach((x, i) => {
       const n = `ambil nilai ${i + 1}`;
-      if (badVar(x.var)) p.push(varMsg(x.var, n));
+      if (badNewVar(x.var)) p.push(varMsg(x.var, n));
       if (!(x.mode in READ_MODES)) p.push(`mode ${n} tidak dikenal`);
       if (x.mode === "lookup" && (blank(x.findColumn) || blank(x.findValue))) p.push(`${n}: kolom dan nilai yang dicari wajib diisi`);
       if (x.mode === "after" && blank(x.label)) p.push(`${n}: label kosong`);
@@ -160,13 +165,25 @@ const rules: Rules = {
     if (!blank(d.timeoutSec) && !(t > 0 && t <= 600)) p.push("timeout harus 1–600 detik");
     (d.saves || []).forEach((s, i) => {
       const n = `simpan ${i + 1}`;
-      if (badVar(s.var)) p.push(varMsg(s.var, n));
+      if (badNewVar(s.var)) p.push(varMsg(s.var, n));
       if (!(s.source in API_SAVE_SOURCES)) p.push(`sumber ${n} tidak dikenal`);
       if ((s.source === "json" || s.source === "header") && blank(s.path)) p.push(`${n}: ${s.source === "json" ? "path JSON" : "nama header"} kosong`);
     });
     return p;
   },
 
+  setvar(d) {
+    const p: string[] = [];
+    if (!d.items?.length) p.push("belum ada variabel");
+    d.items?.forEach((x, i) => {
+      const n = `variabel ${i + 1}`;
+      if (badVar(x.var)) p.push(`${n}: nama belum diisi atau tidak valid`);
+      else if (GENERATOR_NAMES.has(x.var.trim())) p.push(`${n}: "${x.var}" dipakai untuk pembuat nilai {{${x.var}:…}}, pakai nama lain`);
+      else if (BUILTIN_NAMES.has(x.var.trim())) p.push(`${n}: "${x.var}" sudah dipakai variabel bawaan`);
+      parsePattern(String(x.value ?? ""), []).errors.forEach((e) => p.push(`${n}: ${e}`));
+    });
+    return p;
+  },
   report(d) {
     const p: string[] = [];
     if (!d.html && !d.pdf) p.push("pilih minimal satu format (HTML atau PDF)");
@@ -185,7 +202,7 @@ const rules: Rules = {
     if (!blank(d.expectExit) && !/^\d+$/.test(String(d.expectExit))) p.push("exit code yang diharapkan harus angka");
     (d.saves || []).forEach((s, i) => {
       const n = `simpan ${i + 1}`;
-      if (badVar(s.var)) p.push(varMsg(s.var, n));
+      if (badNewVar(s.var)) p.push(varMsg(s.var, n));
       if (!(s.source in JOB_SAVE_SOURCES)) p.push(`sumber ${n} tidak dikenal`);
       if (s.source === "regex") {
         if (blank(s.pattern)) p.push(`${n}: pola regex kosong`);

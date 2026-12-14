@@ -116,11 +116,68 @@ Kartu bisa menyimpan nilai ke **variabel**, lalu nilai itu dipakai di kartu mana
 
 - Jenis nilai: teks, angka, ya/tidak, daftar, tabel, dan gaya tulisan.
 - Bagian di dalam nilai bisa diambil dengan titik: `{{gaya_err.color}}`, `{{daftar_inv[0]}}`, `{{tabel_ui.length}}`.
-- Dari variabel **tabel** (misal hasil Database "Seluruh tabel"), `{{nasabah.nama}}` adalah daftar semua nilai kolom `nama`, dan `{{nasabah.nama[0]}}` nilai di baris pertama. Di Generate File, untuk nilai per baris pakai jenis kolom *Dari variabel* atau `{nasabah.nama}` di Pola.
+- Dari variabel **tabel** (misal hasil Database "Seluruh tabel"), `{{nasabah.nama}}` adalah daftar semua nilai kolom `nama`, dan `{{nasabah.nama[0]}}` nilai di baris pertama. Di Generate File, `{{nasabah.nama}}` justru berarti nama di **baris yang sama** (lihat *Generate File*).
 - Di Skenario dan Database, variabel disisipkan per langkah atau per query, jadi nilai yang baru diambil bisa langsung dipakai di langkah berikutnya dalam kartu yang sama.
 - Kalau variabel belum ada, kartu gagal dengan pesan yang menyebutkan daftar variabel yang tersedia.
 - Tab **Variabel** di bawah log menampilkan semua nilai dari run terakhir. Di panel kartu, klik chip `{{nama}}` untuk menyisipkannya ke kolom yang sedang aktif.
 - **Hati-hati dengan SQL:** nilai variabel disisipkan apa adanya. Untuk teks, beri tanda kutip, misalnya `WHERE email = '{{email}}'`.
+
+### Satu sintaks: {{ }}
+
+Semua yang ditulis di dalam `{{ }}` diganti nilainya, di kartu mana pun. Kurung tunggal `{ }` adalah teks biasa, jadi JSON di body Hit API atau SQL tidak ikut terganti.
+
+| Ditulis | Artinya |
+|---|---|
+| `{{nama}}`, `{{gaya.color}}`, `{{daftar[0]}}` | nilai variabel |
+| `{{hari_ini}}`, `{{tahun}}`, `{{jam}}`, … | variabel bawaan (tabel di bawah) |
+| `{{acak:13}}`, `{{huruf:3}}`, `{{urut:4}}`, `{{angka:1-31}}`, `{{pilih:A\|B}}` | **pembuat nilai** (ada titik dua): nilai baru di setiap tempat; di Generate File, berbeda di setiap baris |
+| `{{saldo\|desimal:2\|pad:14}}` | dengan format (pustaka format di bagian Generate File) |
+
+Nama pembuat nilai (`acak`, `huruf`, `kecil`, `alnum`, `hex`, `urut`, `angka`, `pilih`) tidak boleh dipakai sebagai nama variabel. Nilai acak yang harus sama di beberapa kartu dibuat sekali di kartu **Set Variabel**, lalu dipakai dengan `{{nama}}`.
+
+Workflow lama yang masih memakai kurung tunggal di kolom Pola (`{acak:13}`) diubah otomatis ke `{{acak:13}}` saat dibuka atau di-import.
+
+### Variabel bawaan dan format
+
+Selalu tersedia tanpa dibuat (semua diambil saat run dimulai, jadi sama di semua kartu):
+
+| Variabel | Isi | Contoh |
+|---|---|---|
+| `{{hari_ini}}` | tanggal hari ini (YYYY-MM-DD) | 2026-12-14 |
+| `{{sekarang}}` | tanggal dan jam | 2026-12-14 21:05:09 |
+| `{{tahun}}` `{{bulan}}` `{{hari}}` | tahun, bulan, tanggal (bulan dan tanggal 2 digit) | 2026, 12, 14 |
+| `{{jam}}` `{{menit}}` `{{detik}}` | jam (00–23), menit, detik, masing-masing 2 digit | 21, 05, 09 |
+| `{{run_id}}` | ID run (unik) | ba391ef66c6f3998 |
+| `{{workflow}}` | nama workflow | Uji saldo nasabah |
+| `{{profil}}` | profil lingkungan yang dipakai | UAT |
+
+Di Generate File, `{{tahun}}` sampai `{{detik}}` didahulukan dari kolom yang kebetulan bernama sama, misal `TRX{{tahun}}{{bulan}}{{hari}}{{jam}}{{menit}}{{detik}}{{urut:4}}`.
+
+Format dari pustaka format bisa ditulis langsung di dalam `{{ }}`, di kolom mana pun:
+
+```
+TRF_{{tahun}}{{bulan}}{{hari}}_{{jam}}{{menit}}{{detik}}.csv
+{{folder_tujuan}}/{{hari_ini|tanggal:YYYY-MM}}
+{{saldo|desimal:2|pad:14}}
+```
+
+### Variabel workflow dan profil lingkungan
+
+Tombol **Variabel** di toolbar membuka daftar variabel yang berlaku untuk semua kartu sejak awal run (tanpa perlu disambung), misalnya `folder_tujuan`, `host_sftp`, atau `kode_bank`.
+
+- Nilai boleh memakai variabel bawaan dan variabel di atasnya, misal `{{folder_dasar}}/{{hari_ini|tanggal:YYYYMMDD}}`.
+- **Profil lingkungan** (misal DEV, SIT, UAT): setiap variabel bisa punya nilai berbeda per profil. Kolom profil yang kosong memakai nilai bawaan. Profil yang dipakai dipilih di toolbar sebelum **Jalankan**, dan tersedia sebagai `{{profil}}`.
+- **Rahasia**: nilai tidak dikirim ke browser (yang terlihat `********`), tidak ikut Export, dan disamarkan `••••••` di log dan tab Variabel.
+- Variabel workflow tersimpan di file workflow dan ikut Export/Import (kecuali nilai rahasia).
+
+### Kartu Set Variabel
+
+Membuat atau mengubah variabel di tengah alur. Setiap baris berisi nama variabel dan nilainya:
+
+- **Nilai**: teks dengan `{{ }}`, misal `L00003{{acak:13}}`, `L{{kode_bank}}{{acak:13}}`, atau `TRF_{{hari_ini|tanggal:YYYYMMDD}}`. Pembuat nilai dibuat sekali di sini, jadi nilainya sama di semua kartu sesudahnya.
+- Kalau isinya hanya satu `{{variabel}}`, nilai aslinya dipakai (daftar/tabel tetap utuh).
+- Tombol **Format** untuk mengubah hasilnya, misal `desimal:2` lalu `pad:14` → `00000007500000`.
+- Nama yang sama menimpa nilai sebelumnya, termasuk variabel workflow. Nama variabel bawaan tidak boleh dipakai.
 
 ## Kartu
 
@@ -151,52 +208,55 @@ Membuat file **CSV**, **XLSX**, atau **PDF**. Hasilnya bisa langsung dikirim lew
 
 | Jenis | Pengaturan | Contoh hasil |
 |---|---|---|
-| Teks tetap | nilai | `Aktif` |
+| Teks / pola | teks, boleh dengan `{{ }}` | `Aktif`, `INV-{{urut}}-{{acak:4}}` → `INV-1-3542` |
 | Urutan | mulai dari, langkah | `1001, 1002, 1003` |
-| Pola | teks dengan token | `INV-{urut}-{acak:4}` → `INV-1-3542` |
 | Data acak realistis | nama, email, telepon, alamat, kota, perusahaan, username, UUID, kata, kalimat | `Sadina Azzahra` |
 | Angka acak | min, max, desimal | `309808` |
 | Tanggal acak | dari, sampai, format | `21/02/2026` |
 | Pilih dari daftar | `Jakarta, Bandung, Surabaya` | `Bandung` |
 | Dari variabel | variabel daftar/tabel + kolom yang diambil | baris ke-1 data variabel, baris ke-2, … |
 
-Token pola (bisa digabung bebas dengan teks tetap):
+Nama kolom boleh sama (misal dua kolom `NAMA`). Semua kolom tetap ditulis ke file. Kalau kolom itu diambil berdasarkan nama, yang dipakai adalah kolom **terakhir**: di `{{NAMA}}` pada Teks / pola, di Baca File (*Ambil kolom*), dan di `{{tabel.NAMA}}`. Aturan yang sama berlaku untuk hasil query yang punya nama kolom kembar.
 
-| Token | Hasil | Contoh |
+Isi `{{ }}` di kolom **Teks / pola** dibaca per baris:
+
+| Ditulis | Hasil | Contoh |
 |---|---|---|
-| `{acak:N}` | N digit angka acak | `{acak:4}` → `0471` |
-| `{huruf:N}` | N huruf besar acak | `{huruf:3}` → `QKD` |
-| `{kecil:N}` | N huruf kecil acak | `{kecil:3}` → `mxa` |
-| `{alnum:N}` | N huruf besar + angka acak | `{alnum:6}` → `7KQ2ZD` |
-| `{hex:N}` | N karakter heksadesimal | `{hex:8}` → `9f3a0c1e` |
-| `{urut}` / `{urut:N}` | nomor urut baris (diisi nol sampai N digit) | `{urut:5}` → `00001` |
-| `{angka:min-max}` | angka acak dalam rentang | `{angka:1-31}` → `17` |
-| `{pilih:A\|B\|C}` | salah satu pilihan | `{pilih:L\|P}` → `P` |
-| `{tahun}` `{bulan}` `{hari}` | tanggal hari ini | `2026`, `12`, `07` |
-| `{nama kolom}` | nilai kolom sebelumnya di baris yang sama | `Pelanggan {nama} ({id})` |
-| `{variabel.kolom}` | nilai kolom dari variabel daftar/tabel di baris yang sama | `{nasabah.cabang}-{nasabah.no_rekening}` → `JKT-1234567890` |
+| `{{acak:N}}` | N digit angka acak (`{{acak}}` = 6 digit) | `{{acak:4}}` → `0471` |
+| `{{huruf:N}}` | N huruf besar acak | `{{huruf:3}}` → `QKD` |
+| `{{kecil:N}}` | N huruf kecil acak | `{{kecil:3}}` → `mxa` |
+| `{{alnum:N}}` | N huruf besar + angka acak | `{{alnum:6}}` → `7KQ2ZD` |
+| `{{hex:N}}` | N karakter heksadesimal | `{{hex:8}}` → `9f3a0c1e` |
+| `{{urut}}` / `{{urut:N}}` | nomor urut baris (diisi nol sampai N digit) | `{{urut:5}}` → `00001` |
+| `{{angka:min-max}}` | angka acak dalam rentang | `{{angka:1-31}}` → `17` |
+| `{{pilih:A\|B\|C}}` | salah satu pilihan | `{{pilih:L\|P}}` → `P` |
+| `{{tahun}}` `{{bulan}}` `{{hari}}` | tanggal hari ini | `2026`, `12`, `07` |
+| `{{jam}}` `{{menit}}` `{{detik}}` | waktu sekarang (jam 00–23, masing-masing 2 digit) | `21`, `05`, `09` |
+| `{{nama kolom}}` | nilai kolom sebelumnya di baris yang sama | `Pelanggan {{nama}} ({{id}})` |
+| `{{variabel.kolom}}` | nilai kolom dari variabel daftar/tabel di baris yang sama | `{{nasabah.cabang}}-{{nasabah.no_rekening}}` → `JKT-1234567890` |
+| `{{variabel}}` | nilai variabel biasa, sama di setiap baris | `{{kode_bank}}` → `014` |
 
-Contoh: `L00003{acak:13}` → `L000038264019375521`, `L{urut:5}{alnum:13}` → `L00001K7Q2ZD9M0X4PA`, `INV-{tahun}{bulan}-{urut:4}` → `INV-202612-0001`. N maksimal 100. Token yang salah tulis langsung ditandai ⚠ di kartu.
+Contoh: `L00003{{acak:13}}` → `L000038264019375521`, `L{{urut:5}}{{alnum:13}}` → `L00001K7Q2ZD9M0X4PA`, `INV-{{tahun}}{{bulan}}-{{urut:4}}` → `INV-202612-0001`. N maksimal 100. Isi yang salah tulis langsung ditandai ⚠ di kartu. Kalau nama kolom sama dengan nama variabel, kolom file yang dipakai.
 
 **Data dari kartu sebelumnya (misalnya hasil query Database):**
 
 1. Di kartu Database, isi *Simpan hasil ke variabel* (misal `nasabah`) dengan pilihan **Seluruh tabel**. Pilihan *Satu kolom (daftar)* juga bisa.
 2. Di Generate File, tambahkan kolom berjenis **Dari variabel**, lalu pilih variabel dan kolom yang diambil. Kolom yang tidak dipilih tidak masuk ke file, dan nama serta urutan kolom file bebas. Nama kolom tidak membedakan huruf besar/kecil.
 3. Atau tekan **Petakan dari variabel…**, centang kolom yang dibutuhkan, dan kolomnya dibuatkan sekaligus. Daftar variabel dan kolomnya diambil dari run terakhir, jadi jalankan workflow sekali dulu.
-4. Untuk menggabungkan beberapa kolom atau menambah teks/data acak, pakai jenis **Pola** dengan token `{variabel.kolom}`.
+4. Untuk menggabungkan beberapa kolom atau menambah teks/data acak, pakai jenis **Teks / pola** dengan `{{variabel.kolom}}`.
 
-Baris ke-1 file diisi baris ke-1 data variabel, baris ke-2 diisi baris ke-2, dan seterusnya. **Jumlah baris** bisa *Angka tetap* atau *Ikuti data variabel* (jumlah baris file = jumlah data saat run). Kalau datanya kurang dari jumlah baris file, pilih **Kosongkan sisanya**, **Ulang dari baris pertama**, atau **Gagalkan kartu**. Jumlah data dan peringatan "data kurang" ditulis di log. Variabel yang berisi satu nilai saja tidak bisa dipakai di sini; untuk nilai yang sama di semua baris, pakai *Teks tetap* dengan `{{nama}}`.
+Baris ke-1 file diisi baris ke-1 data variabel, baris ke-2 diisi baris ke-2, dan seterusnya. **Jumlah baris** bisa *Angka tetap* atau *Ikuti data variabel* (jumlah baris file = jumlah data saat run). Kalau datanya kurang dari jumlah baris file, pilih **Kosongkan sisanya**, **Ulang dari baris pertama**, atau **Gagalkan kartu**. Jumlah data dan peringatan "data kurang" ditulis di log. Variabel yang berisi satu nilai saja tidak bisa dipakai di sini; untuk nilai yang sama di semua baris, tulis `{{nama}}` di kolom *Teks / pola*.
 
 **Format nilai** (misalnya nominal untuk file bank: `75000` → `00000007500000`). Ada dua cara, dengan hasil yang sama:
 
-1. **Jendela Format**: di bawah setiap kolom (kecuali Pola dan Tanggal acak) ada baris *Format nilai*. Klik **+ Tambah format** (atau ringkasannya, misal `|desimal:2|pad:14`) untuk membuka jendela:
+1. **Jendela Format**: di bawah setiap kolom (kecuali Tanggal acak) ada baris *Format nilai*. Klik **+ Tambah format** (atau ringkasannya, misal `|desimal:2|pad:14`) untuk membuka jendela:
    - **kiri**: katalog format berkelompok (bisa dicari); klik untuk menambah langkah,
    - **kanan atas**: langkah format, dijalankan berurutan dari atas; argumen diisi di setiap langkah, urutan bisa diubah (↑ ↓), langkah bisa dihapus (×),
    - **kanan bawah**: contoh sebelum → sesudah untuk beberapa nilai sekaligus (dari data run terakhir, boleh diubah).
    Tombol × di samping ringkasan menghapus format.
-2. **Format di token Pola**, ditulis setelah tanda `|` di dalam token, boleh berantai, misal `{nasabah.saldo|desimal:2|pad:14}`. Daftar lengkapnya ada di bagian *Format* di bawah isian Pola (klik untuk menyisipkan).
+2. **Format di dalam `{{ }}`**, ditulis setelah tanda `|`, boleh berantai, misal `{{nasabah.saldo|desimal:2|pad:14}}`. Cara ini berlaku di semua kartu. Daftar lengkapnya ada di bagian *Format* di bawah isian Teks / pola (klik untuk menyisipkan).
 
-Daftar format (nama yang sama dipakai di jendela Format dan di token Pola; `[...]` = boleh dikosongkan):
+Daftar format (nama yang sama dipakai di jendela Format dan di dalam `{{ }}`; `[...]` = boleh dikosongkan):
 
 **Angka**
 
@@ -262,7 +322,7 @@ Daftar format (nama yang sama dipakai di jendela Format dan di token Pola; `[...
 
 Jendela Format yang sama juga ada di kartu **Baca File** (format nilai yang diambil sebelum disimpan ke variabel; untuk daftar, setiap item) dan **Verify** (*Format kiri* / *Format kanan*: nilai diformat dulu baru dibandingkan, misalnya `{{nominal_file}}` sama dengan `{{nasabah.saldo}}` + format `|desimal:2|pad:14`).
 
-Format berlaku untuk semua token, termasuk `{nama kolom}` dan token acak (misal `{acak:3|pad:6}`). Nilai kosong tidak diformat. Kalau nilai bukan angka/tanggal atau lebih panjang dari panjang tetap, kartu berhenti dengan pesan yang menyebut kolom dan barisnya. Di CSV, spasi pengisi tidak diberi tanda kutip, jadi kolom berlebar tetap tetap utuh.
+Format berlaku untuk semua isi `{{ }}`, termasuk `{{nama kolom}}` dan pembuat nilai (misal `{{acak:3|pad:6}}`). Nilai kosong tidak diformat. Kalau nilai bukan angka/tanggal atau lebih panjang dari panjang tetap, kartu berhenti dengan pesan yang menyebut kolom dan barisnya. Di CSV, spasi pengisi tidak diberi tanda kutip, jadi kolom berlebar tetap tetap utuh.
 
 Selain hasil Database, jenis ini juga menerima tabel dari Skenario (*Ambil tabel*), daftar biasa, dan daftar objek JSON (misalnya dari Hit API), dengan nama properti sebagai nama kolom.
 
@@ -410,6 +470,7 @@ Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (
 - Password, token (Hit API), dan passphrase (Hit Job) diisi langsung di kartu dan disimpan apa adanya di `data/workflows/*.json`. Folder `data/` sudah masuk `.gitignore`; jangan dibagikan atau di-commit.
 - API tidak pernah mengirim password, token, atau passphrase ke browser; yang dikirim hanya `********`. Untuk menggantinya, ketik ulang di kartu.
 - **Export** mengunduh workflow sebagai file `.json` (nama file dari nama workflow) tanpa password, token, atau passphrase. **Import** membaca file `.json` (pilih atau seret ke jendela), menampilkan ringkasan isinya, lalu bisa dibuat sebagai **workflow baru** atau **mengganti isi** workflow yang sedang dibuka. Header yang Anda isi sendiri (misal `Authorization`) tetap ikut, jadi untuk token lebih aman memakai pilihan Autentikasi.
+- Variabel workflow yang dicentang **Rahasia** diperlakukan sama: tidak dikirim ke browser, tidak ikut Export, dan disamarkan di log.
 - Teks pada langkah **Isi teks** (misalnya password login aplikasi yang diuji) disimpan apa adanya di file workflow.
 - Aplikasi ini **belum punya login**. Jalankan hanya di komputer sendiri atau jaringan internal. Jangan dibuka ke internet sebelum ditambah autentikasi.
 

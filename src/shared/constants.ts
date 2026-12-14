@@ -38,9 +38,8 @@ export const NEEDS_VALUE: Record<string, string> = {
 
 // ---------- Generate File ----------
 export const COLUMN_KINDS = {
-  fixed: "Teks tetap",
+  pattern: "Teks / pola",
   seq: "Urutan",
-  pattern: "Pola",
   fake: "Data acak realistis",
   number: "Angka acak",
   date: "Tanggal acak",

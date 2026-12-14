@@ -15,14 +15,17 @@ import verify from './nodes/verify.js';
 import api from './nodes/api.js';
 import job from './nodes/job.js';
 import report from './nodes/report.js';
+import setvar from './nodes/setvar.js';
+import { GENERATOR_NAMES } from '@/shared/pattern';
 import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf, isTable } from './vars.js';
 import { toRowTable } from '@/shared/table';
+import { builtinValues, rawValue, varProblems } from '@/shared/wfvars';
 
-const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job, report };
+const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job, report, setvar };
 // kartu yang selalu dijalankan paling akhir, juga saat ada kartu yang gagal (di mana pun posisinya)
 const FINAL = new Set(['report']);
 // kartu ini menyisipkan {{variabel}} sendiri per langkah/query/kondisi (karena variabel bisa dibuat di tengah kartu)
-const LAZY = new Set(['scenario', 'database', 'verify']);
+const LAZY = new Set(['scenario', 'database', 'verify', 'setvar']);
 // runId -> run, disimpan di globalThis supaya tetap satu walau modul dimuat ulang (hot reload / beberapa route)
 export const runs = (globalThis.__qaflowRuns ??= new Map());
 
@@ -90,12 +93,19 @@ function emit(run, event) {
 async function execute(run, wf) {
   const runDir = path.join(dirs.runs, run.id);
   await fs.mkdir(runDir, { recursive: true });
+  // nilai variabel workflow yang ditandai rahasia tidak boleh muncul di log
+  const secrets = [];
+  const redact = (msg) => {
+    let out = String(msg);
+    for (const sv of secrets) out = out.split(sv).join('••••••');
+    return out;
+  };
   const ctx = {
     runId: run.id,
     runDir,
     browser: null,
     context: null,
-    log: (level, msg, nodeId) => emit(run, { type: 'log', t: Date.now(), level, msg, nodeId }),
+    log: (level, msg, nodeId) => emit(run, { type: 'log', t: Date.now(), level, msg: redact(msg), nodeId }),
     vars: {},
     softFailures: [],
     run,
@@ -106,8 +116,12 @@ async function execute(run, wf) {
   ctx.setVar = (name, value, nodeId) => {
     const n = String(name || '').trim();
     if (!VAR_NAME.test(n)) throw new Error(`nama variabel "${n}" tidak valid (pakai huruf, angka, garis bawah; tidak diawali angka)`);
+    if (GENERATOR_NAMES.has(n)) throw new Error(`nama variabel "${n}" dipakai untuk pembuat nilai {{${n}:…}}, pakai nama lain`);
     ctx.vars[n] = value;
-    const info = { type: typeOf(value), preview: preview(value, 300), ...tableInfo(value) };
+    // Pratinjau disimpan di data run dan dikirim ke browser: samarkan nilai rahasia di dalamnya.
+    const t = tableInfo(value);
+    if (t.sample) t.sample = t.sample.map((r) => r.map((c) => (typeof c === 'string' ? redact(c) : c)));
+    const info = { type: typeOf(value), preview: redact(preview(value, 300)), ...t };
     run.vars[n] = info;
     emit(run, { type: 'var', name: n, vtype: info.type, preview: info.preview, columns: info.columns, count: info.count, sample: info.sample });
     ctx.log('info', `     {{${n}}} = ${preview(value)}`, nodeId);
@@ -136,8 +150,7 @@ async function execute(run, wf) {
     }
     let result;
     try {
-      if (node.type === 'generate') checkGenerateVars(node, ctx.vars);
-      const live = LAZY.has(node.type) ? node : { ...node, data: interpolateDeep(activeData(node), ctx.vars) };
+      const live = LAZY.has(node.type) ? node : { ...node, data: prepareData(node, ctx.vars) };
       const child = {
         ...ctx,
         log: (lvl, m) => ctx.log(lvl, m, node.id),
@@ -162,6 +175,7 @@ async function execute(run, wf) {
 
   let order = [];
   try {
+    loadWorkflowVars(wf, ctx, run, secrets);
     order = executionOrder(wf);
     ctx.log('info', `Mulai "${wf.name}" — ${order.length} kartu`);
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
@@ -208,12 +222,40 @@ async function execute(run, wf) {
   }
 }
 
+/**
+ * Variabel bawaan ({{hari_ini}}, {{run_id}}, …) dan variabel workflow (menu Variabel) diisi sebelum
+ * kartu pertama. Variabel workflow diisi berurutan, jadi boleh memakai variabel bawaan dan variabel
+ * di atasnya, juga dengan format: nama_file = TRF_{{hari_ini|tanggal:YYYYMMDD}}.
+ */
+function loadWorkflowVars(wf, ctx, run, secrets) {
+  const profile = wf.profiles?.includes(wf.profile) ? wf.profile : '';
+  Object.assign(ctx.vars, builtinValues({ runId: run.id, workflow: wf.name, profile }));
+  const list = Array.isArray(wf.vars) ? wf.vars : [];
+  const p = varProblems(list);
+  if (p.length) throw new Error(`Variabel workflow belum benar: ${p.join(', ')}`);
+  if (profile) ctx.log('info', `Profil lingkungan: ${profile}`);
+  for (const v of list) {
+    let value;
+    try {
+      value = interpolate(rawValue(v, profile), ctx.vars);
+    } catch (e) {
+      throw new Error(`Variabel workflow {{${v.name}}}: ${e.message}`);
+    }
+    if (v.secret) {
+      if (value) secrets.push(value);
+      ctx.vars[v.name] = value;
+      ctx.log('info', `     {{${v.name}}} = •••••• (rahasia)`);
+    } else ctx.setVar(v.name, value);
+  }
+}
+
 /** Isian kolom Generate File yang benar-benar dipakai tiap jenis kolom. */
 const VALUE_KINDS = new Set(['fixed', 'pattern', 'list']);
+const TEXT_KINDS = new Set(['fixed', 'pattern']);
 
 /**
  * Data kartu tanpa isian yang sedang tidak terlihat di form. Misalnya kolom yang diganti
- * dari "Teks tetap" ke "Dari variabel" masih menyimpan teks lamanya (supaya tidak hilang kalau
+ * dari "Teks / pola" ke "Dari variabel" masih menyimpan teks lamanya (supaya tidak hilang kalau
  * jenisnya dikembalikan); teks itu tidak boleh ikut dibaca saat run.
  */
 function activeData(node) {
@@ -237,22 +279,16 @@ function activeData(node) {
 }
 
 /**
- * Di Generate File, {{tabel.kolom}} berarti SELURUH kolom (sama di setiap baris), padahal yang
- * hampir selalu dimaksud adalah nilai per baris. Hentikan dengan petunjuk cara yang benar.
+ * Isi kartu dengan {{ }} sudah diganti. Kecuali isi kolom teks Generate File: di sana {{ }} dibaca
+ * per baris oleh datagen ({{urut}}, {{acak:6}}, {{nasabah.nama}} berbeda di setiap baris).
  */
-function checkGenerateVars(node, vars) {
+function prepareData(node, vars) {
   const d = activeData(node);
-  for (const col of d.columns || []) {
-    for (const m of String(col.value ?? '').matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([^}\[\].]+)\s*\}\}/g)) {
-      const [, name, field] = m;
-      const t = vars[name];
-      if (!isTable(t) || !t.columns.some((c) => String(c).toLowerCase() === field.trim().toLowerCase())) continue;
-      throw new Error(
-        `Kolom "${col.name}": {{${name}.${field}}} berisi seluruh kolom ${field} (${t.rows.length} nilai), bukan nilai per baris. ` +
-          `Pakai jenis kolom "Dari variabel" (variabel ${name}, kolom ${field}) atau {${name}.${field}} di jenis Pola.`,
-      );
-    }
-  }
+  if (node.type !== 'generate') return interpolateDeep(d, vars);
+  const raw = (d.columns || []).map((c) => (TEXT_KINDS.has(c.kind) ? c.value : undefined));
+  const out = interpolateDeep(d, vars);
+  out.columns = (out.columns || []).map((c, i) => (raw[i] === undefined ? c : { ...c, value: raw[i] }));
+  return out;
 }
 
 /**

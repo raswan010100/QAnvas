@@ -43,7 +43,9 @@ interface EditorState {
   removeNode: (id: string) => void;
   connect: (from: string, to: string) => void;
   disconnect: (edge: Edge) => void;
-  replaceGraph: (graph: Pick<Workflow, "name" | "nodes" | "edges">) => void;
+  replaceGraph: (graph: Pick<Workflow, "name" | "nodes" | "edges"> & Partial<Pick<Workflow, "vars" | "profiles" | "profile">>) => void;
+  /** ubah variabel workflow / profil lingkungan */
+  setVarsConfig: (patch: Partial<Pick<Workflow, "vars" | "profiles" | "profile">>) => void;
   select: (id: string | null) => void;
   setPan: (pan: { x: number; y: number }) => void;
   setView: (view: { pan: { x: number; y: number }; zoom: number }) => void;
@@ -145,6 +147,8 @@ export const useEditor = create<EditorState>((set, get) => {
       change((wf) => ({ ...wf, ...graph }));
       set({ selectedId: null, status: {} });
     },
+
+    setVarsConfig: (patch) => change((wf) => ({ ...wf, ...patch })),
 
     select: (selectedId) => set({ selectedId }),
     setPan: (pan) => set({ pan }),

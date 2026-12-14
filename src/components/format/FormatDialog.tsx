@@ -114,7 +114,7 @@ export function FormatDialog({ open, title, value, samples, onSave, onClose }: {
           <div>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px] font-medium text-muted">
               <span>Langkah format (dijalankan berurutan dari atas)</span>
-              {usable.length > 0 && <code className="truncate font-mono text-[11px] text-accent" title="Penulisan yang sama di token Pola">{describeSteps(usable)}</code>}
+              {usable.length > 0 && <code className="truncate font-mono text-[11px] text-accent" title="Penulisan yang sama di dalam {{ }}">{describeSteps(usable)}</code>}
             </div>
             {steps.length === 0 ? (
               <p className="rounded-lg border border-dashed border-line p-3 text-[12.5px] text-muted">

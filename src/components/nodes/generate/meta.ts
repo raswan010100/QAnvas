@@ -10,11 +10,11 @@ export const generateMeta: NodeMeta<"generate"> = {
   help: {
     what: "Membuat file data uji berformat CSV, XLSX, atau PDF.",
     tips: [
-      "Atur kolom: setiap kolom punya jenis isi, misalnya urutan, pola, atau data acak.",
-      "Pola menggabungkan teks tetap dengan token, misalnya L00003{acak:13}.",
+      "Atur kolom: setiap kolom punya jenis isi, misalnya teks / pola, urutan, atau data acak.",
+      "Teks / pola: teks biasa yang boleh berisi {{ }}, misalnya L00003{{acak:13}}. {{urut}} dan {{acak:N}} berbeda di setiap baris; {{variabel}} sama di setiap baris.",
       "Data dari kartu sebelumnya: simpan hasil query ke variabel (“Seluruh tabel”), lalu pakai jenis kolom “Dari variabel” atau tombol “Petakan dari variabel”. Baris ke-1 file diisi baris ke-1 data, dan seterusnya.",
-      "Di Pola, {variabel.kolom} mengambil nilai variabel di baris yang sama, misalnya TRF-{nasabah.no_rekening}.",
-      "Format nilai: klik “+ Tambah format” di kolom, atau tulis di token Pola setelah |, misalnya {nasabah.saldo|desimal:2|pad:14} → 00000007500000.",
+      "Di Teks / pola, {{variabel.kolom}} mengambil nilai variabel tabel di baris yang sama, misalnya TRF-{{nasabah.no_rekening}}, dan {{nama kolom}} mengambil kolom di atasnya.",
+      "Format nilai: klik “+ Tambah format” di kolom, atau tulis di dalam {{ }} setelah |, misalnya {{nasabah.saldo|desimal:2|pad:14}} → 00000007500000.",
       "Isi Seed supaya data yang sama terulang di setiap run.",
       "Tekan “Pratinjau data” untuk melihat hasilnya sebelum run.",
     ],

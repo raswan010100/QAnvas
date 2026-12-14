@@ -62,7 +62,8 @@ async function load(file, d) {
 function colIndex(t, ref) {
   const r = String(ref ?? '').trim();
   if (!r) return 0;
-  const byName = t.columns.findIndex((c) => c.toLowerCase() === r.toLowerCase());
+  // nama kolom kembar: yang terakhir yang dipakai
+  const byName = t.columns.findLastIndex((c) => c.toLowerCase() === r.toLowerCase());
   if (byName >= 0) return byName;
   if (/^\d+$/.test(r)) return Number(r) - 1;
   if (/^[A-Za-z]{1,3}$/.test(r)) return [...r.toUpperCase()].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;

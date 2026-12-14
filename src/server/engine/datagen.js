@@ -5,7 +5,7 @@ import { DATE_FORMATS } from '@/shared/constants';
 import { parsePattern } from '@/shared/pattern';
 import { columnIndex, toRowTable } from '@/shared/table';
 import { applyFormat, formatSteps } from '@/shared/format';
-import { typeOf } from './vars.js';
+import { getPath, typeOf } from './vars.js';
 
 // Pembuat nilai untuk jenis "Data acak realistis" (labelnya ada di shared/constants FAKE_TYPES)
 export const FAKES = {
@@ -36,27 +36,33 @@ const BAD_VALUES = [
   '9999-99-99',
 ];
 
+// jenis kolom yang isinya teks dengan {{ }} ("Teks tetap" lama diperlakukan sama dengan "Teks / pola")
+const TEXT_KINDS = new Set(['fixed', 'pattern']);
+
 const pad = (n) => String(n).padStart(2, '0');
 function formatDate(d, fmt) {
   const Y = d.getFullYear(), M = pad(d.getMonth() + 1), D = pad(d.getDate());
   return fmt.replace('YYYY', Y).replace('MM', M).replace('DD', D);
 }
 
-/** Isi satu nilai dari token pola (lihat shared/pattern.ts). */
-function renderPattern(tokens, { f, row, now, rec, fromVar }) {
-  return tokens
-    .map((t) => {
-      const raw = tokenValue(t, { f, row, now, rec, fromVar });
-      return toText(t.fmt?.length && !isPlaceholder(raw) ? applyFormat(raw, t.fmt) : raw);
-    })
-    .join('');
+/** Isi satu nilai dari token (lihat shared/pattern.ts). Isi yang hanya satu {{ }} tetap angka kalau aslinya angka. */
+function renderPattern(tokens, ctx) {
+  const one = (t) => {
+    const raw = tokenValue(t, ctx);
+    return t.fmt?.length && !isPlaceholder(raw) ? applyFormat(raw, t.fmt) : raw;
+  };
+  if (tokens.length === 1 && tokens[0].type !== 'text') {
+    const v = one(tokens[0]);
+    return typeof v === 'number' ? v : toText(v);
+  }
+  return tokens.map((t) => toText(one(t))).join('');
 }
 
 /** Contoh ‹nama.kolom #1› di pratinjau (variabel belum ada): tidak ikut diformat. */
 const isPlaceholder = (v) => typeof v === 'string' && v.startsWith('‹') && v.endsWith('›');
 
 /** Nilai mentah satu token (sebelum format). */
-function tokenValue(t, { f, row, now, rec, fromVar }) {
+function tokenValue(t, { f, row, now, rec, fromVar, fromPath }) {
   switch (t.type) {
     case 'text': return t.value;
     case 'digits': return f.string.numeric({ length: t.length, allowLeadingZeros: true });
@@ -70,8 +76,12 @@ function tokenValue(t, { f, row, now, rec, fromVar }) {
     case 'year': return String(now.getFullYear());
     case 'month': return pad(now.getMonth() + 1);
     case 'day': return pad(now.getDate());
+    case 'hour': return pad(now.getHours());
+    case 'minute': return pad(now.getMinutes());
+    case 'second': return pad(now.getSeconds());
     case 'column': return rec[t.name];
-    case 'varcol': return fromVar(t.name, t.idx, row, t.column);
+    case 'varcol': return t.idx === undefined ? fromPath(`${t.name}.${t.column}`) : fromVar(t.name, t.idx, row, t.column);
+    case 'var': return fromPath(t.path);
     default: return '';
   }
 }
@@ -130,7 +140,7 @@ export function parseDelimited(text) {
 }
 
 /**
- * Ambil daftar/tabel dari variabel yang dipakai kolom "Dari variabel", token {variabel.kolom},
+ * Ambil daftar/tabel dari variabel yang dipakai kolom "Dari variabel", {{variabel.kolom}},
  * dan pilihan "Ikuti data variabel".
  * placeholders = untuk pratinjau: variabel yang belum ada diganti contoh ‹nama.kolom #1›.
  */
@@ -142,7 +152,7 @@ function loadSources(names, vars, placeholders, notes) {
       if (!table) {
         throw new Error(
           `Variabel {{${name}}} berisi ${typeOf(vars[name])}, bukan daftar atau tabel. ` +
-            `Untuk nilai yang sama di semua baris, pakai jenis "Teks tetap" dengan {{${name}}}.`,
+            `Untuk nilai yang sama di semua baris, tulis {{${name}}} di kolom jenis "Teks / pola".`,
         );
       }
       sources[name] = table;
@@ -187,12 +197,22 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
   const badRows = [];
   const notes = [];
 
-  // pola diurai sekali per kolom; kolom boleh merujuk kolom sebelumnya dengan {nama}
+  // isi teks diurai sekali per kolom; kolom boleh merujuk kolom sebelumnya dengan {{nama}}
   const patterns = cols.map((c, i) => {
-    if (c.kind !== 'pattern') return null;
-    const { tokens, errors } = parsePattern(String(c.value || ''), cols.slice(0, i).map((x) => x.name));
-    if (errors.length) throw new Error(`Pola kolom "${c.name}": ${errors.join('; ')}`);
+    if (!TEXT_KINDS.has(c.kind)) return null;
+    const { tokens, errors } = parsePattern(String(c.value ?? ''), cols.slice(0, i).map((x) => x.name));
+    if (errors.length) throw new Error(`Kolom "${c.name}": ${errors.join('; ')}`);
     return tokens;
+  });
+  // {{variabel.kolom}} per baris hanya kalau variabelnya tabel/daftar yang punya kolom itu;
+  // selain itu dibaca seperti di kartu lain (misal {{gaya.color}}, {{api.data}})
+  const perRow = (t) => {
+    if (!vars || !Object.prototype.hasOwnProperty.call(vars, t.name)) return placeholders;
+    const table = toRowTable(vars[t.name]);
+    return !!table && table.columns.some((c) => c.toLowerCase() === t.column.toLowerCase());
+  };
+  patterns.forEach((tokens, i) => {
+    if (tokens) patterns[i] = tokens.map((t) => (t.type === 'varcol' && !perRow(t) ? { type: 'var', path: `${t.name}.${t.column}`, fmt: t.fmt } : t));
   });
 
   // ---- data dari variabel ----
@@ -211,7 +231,7 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
   patterns.forEach((tokens, i) => {
     if (!tokens) return;
     patterns[i] = tokens.map((t) =>
-      t.type === 'varcol' ? { ...t, idx: sources[t.name] ? columnIndex(sources[t.name], t.column, `Pola kolom "${cols[i].name}" {${t.name}.${t.column}}`) : -1 } : t,
+      t.type === 'varcol' ? { ...t, idx: sources[t.name] ? columnIndex(sources[t.name], t.column, `Kolom "${cols[i].name}" {{${t.name}.${t.column}}}`) : -1 } : t,
     );
   });
 
@@ -250,8 +270,18 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
     return v === null || v === undefined ? '' : v;
   };
 
-  // format kolom (panel "Format nilai"); kolom Pola memakai format di dalam tokennya
-  const fmts = cols.map((c) => (c.kind === 'pattern' ? [] : formatSteps(c.fmt)));
+  /** {{variabel}} biasa: nilainya sama di semua baris. Di pratinjau, variabel yang belum ada ditampilkan ‹nama›. */
+  const fromPath = (path) => {
+    try {
+      return getPath(vars || {}, path);
+    } catch (e) {
+      if (placeholders) return `‹${path}›`;
+      throw e;
+    }
+  };
+
+  // format kolom (tombol "Format"), diterapkan sesudah format di dalam {{ }}
+  const fmts = cols.map((c) => formatSteps(c.fmt));
 
   for (let r = 0; r < count; r++) {
     const rec = {};
@@ -259,14 +289,12 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
       let v;
       try {
       switch (c.kind) {
-        case 'fixed':
-          v = c.value ?? '';
-          break;
         case 'seq':
           v = (Number(c.start) || 0) + r * (Number(c.step) || 1);
           break;
+        case 'fixed':
         case 'pattern':
-          v = renderPattern(patterns[ci], { f, row: r, now, rec, fromVar });
+          v = renderPattern(patterns[ci], { f, row: r, now, rec, fromVar, fromPath });
           break;
         case 'fake':
           v = (FAKES[c.fake] || FAKES.name)[1](f);

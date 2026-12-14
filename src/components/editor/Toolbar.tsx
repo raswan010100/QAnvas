@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleHelp, Play } from "lucide-react";
+import { Braces, CircleHelp, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
 import type { WorkflowSummary } from "@/shared/types";
 import { ImportDialog } from "./ImportDialog";
+import { WorkflowVarsDialog } from "./WorkflowVarsDialog";
 import { downloadWorkflow } from "@/lib/workflow-file";
 import { ThemeMenu } from "./ThemeMenu";
 
@@ -20,6 +21,8 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
   const running = useEditor((s) => s.running);
   const setName = useEditor((s) => s.setName);
   const [importing, setImporting] = useState(false);
+  const [varsOpen, setVarsOpen] = useState(false);
+  const setVarsConfig = useEditor((s) => s.setVarsConfig);
   const log = useEditor((s) => s.log);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -53,14 +56,14 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
     <header className="flex flex-wrap items-center gap-2.5 bg-accent px-4 py-2.5 text-white">
       <h1 className="font-display text-lg font-semibold" title="QAnvas: draw your tests, run your quality">QAnvas</h1>
       <div className="mr-auto flex flex-wrap items-center gap-1.5">
-        <select aria-label="Pilih workflow" className={headerInput} value={workflow.id} onChange={(e) => open(e.target.value)}>
+        <select aria-label="Pilih workflow" className={`${headerInput} w-44`} value={workflow.id} onChange={(e) => open(e.target.value)}>
           {list.map((w) => (
             <option key={w.id} value={w.id} className="text-ink">
               {w.id === workflow.id ? workflow.name : w.name}
             </option>
           ))}
         </select>
-        <input aria-label="Nama workflow" className={`${headerInput} w-52`} value={workflow.name} placeholder="Nama workflow" onChange={(e) => setName(e.target.value)} />
+        <input aria-label="Nama workflow" className={`${headerInput} w-44`} value={workflow.name} placeholder="Nama workflow" onChange={(e) => setName(e.target.value)} />
         <span className="min-w-20 text-xs opacity-80" title="Perubahan disimpan otomatis">{SAVE_LABEL[saveState]}</span>
       </div>
       <Button variant="onAccent" onClick={onHelp} title="Cara memakai QAnvas"><CircleHelp className="size-4" />Panduan</Button>
@@ -74,12 +77,31 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
         Export
       </Button>
       <Button variant="onAccent" onClick={() => setImporting(true)} title="Buka workflow dari file .json">Import</Button>
+      <Button variant="onAccent" onClick={() => setVarsOpen(true)} title="Variabel yang berlaku untuk semua kartu, dan profil lingkungan">
+        <Braces className="size-4" />
+        Variabel{workflow.vars?.length ? ` (${workflow.vars.length})` : ""}
+      </Button>
       <ThemeMenu />
+      {(workflow.profiles?.length ?? 0) > 0 && (
+        <select
+          aria-label="Profil lingkungan"
+          title="Profil lingkungan yang dipakai saat Jalankan"
+          className={`${headerInput} w-28`}
+          value={workflow.profile ?? ""}
+          onChange={(e) => setVarsConfig({ profile: e.target.value })}
+        >
+          <option value="" className="text-ink">Bawaan</option>
+          {workflow.profiles!.map((p) => (
+            <option key={p} value={p} className="text-ink">{p}</option>
+          ))}
+        </select>
+      )}
       <Button variant="inverse" onClick={run} disabled={running} title="Simpan lalu jalankan workflow dari kartu Start">
         <Play className="size-4" />
         {running ? "Berjalan…" : "Jalankan"}
       </Button>
       <ImportDialog open={importing} onClose={() => setImporting(false)} flush={flush} />
+      {varsOpen && <WorkflowVarsDialog open onClose={() => setVarsOpen(false)} />}
     </header>
   );
 }

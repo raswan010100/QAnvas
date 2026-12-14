@@ -4,14 +4,46 @@
 // Jenis nilai: teks, angka, boolean, daftar (array), tabel ({columns, rows}),
 // gaya tulisan (objek CSS) dan objek JSON.
 
+import { applyFormatDeep, parseFilters } from '@/shared/format';
+import { GENERATOR_NAMES, VAR_PATH, generatorValue, parseTokenContent, tokenHead } from '@/shared/pattern';
+
 export { VAR_NAME } from '@/shared/validate';
-const TOKEN = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+|\[\d+\])*)\s*\}\}/g;
-const WHOLE = /^\s*\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+|\[\d+\])*)\s*\}\}\s*$/;
+// {{nama}}, {{tabel.kolom}}, {{daftar[0]}}, dengan format {{nama|desimal:2|pad:14}},
+// dan pembuat nilai {{acak:13}}, {{urut}}, {{pilih:A|B}} (nilai baru di setiap tempat)
+const ANY = /\{\{([^{}]+)\}\}/g;
+const WHOLE = /^\s*\{\{([^{}]+)\}\}\s*$/;
+const PATH_FILTERS = new RegExp(`^\\s*(${VAR_PATH})\\s*((?:\\|[^{}|]+)*)$`);
+const NO_MATCH = Symbol('no-match');
+
+/** Nilai satu isi {{ }}; NO_MATCH kalau bukan variabel atau pembuat nilai (dibiarkan apa adanya). */
+function evalToken(vars, inner) {
+  if (GENERATOR_NAMES.has(tokenHead(inner))) {
+    const t = parseTokenContent(inner);
+    if (typeof t === 'string') throw new Error(t);
+    return generatorValue(t);
+  }
+  const m = inner.match(PATH_FILTERS);
+  return m ? lookup(vars, m[1], m[2]) : NO_MATCH;
+}
+
+/** Nilai {{path|format…}}: ambil nilainya lalu terapkan format (daftar: setiap item). */
+function lookup(vars, path, filters) {
+  const v = getPath(vars, path);
+  if (!filters || !filters.trim()) return v;
+  const { steps, errors } = parseFilters(filters.split('|').slice(1));
+  if (errors.length) throw new Error(`{{${path}${filters.trim()}}}: ${errors.join('; ')}`);
+  try {
+    return applyFormatDeep(v, steps);
+  } catch (e) {
+    throw new Error(`{{${path}${filters.trim()}}}: ${e.message}`);
+  }
+}
 
 export const isTable = (v) => v && typeof v === 'object' && Array.isArray(v.columns) && Array.isArray(v.rows);
 
 /** Posisi kolom tabel berdasarkan nama (huruf besar/kecil diabaikan), atau -1. */
-const columnOf = (table, name) => table.columns.findIndex((c) => String(c).toLowerCase() === String(name).toLowerCase());
+// nama kolom kembar: yang terakhir yang dipakai
+const columnOf = (table, name) => table.columns.findLastIndex((c) => String(c).toLowerCase() === String(name).toLowerCase());
 
 /**
  * Ambil nilai lewat path: "gaya.color", "daftar[0]", "tabel.rows[1][2]", "tabel.length",
@@ -50,14 +82,20 @@ export function toText(v) {
 /** Ganti semua {{...}} di dalam teks. */
 export function interpolate(str, vars) {
   if (typeof str !== 'string' || !str.includes('{{')) return str;
-  return str.replace(TOKEN, (m, path) => toText(getPath(vars, path)));
+  return str.replace(ANY, (m, inner) => {
+    const v = evalToken(vars, inner);
+    return v === NO_MATCH ? m : toText(v);
+  });
 }
 
 /** Kalau teks hanya berisi satu {{var}}, kembalikan nilai aslinya (daftar/tabel tetap utuh). */
 export function resolveValue(str, vars) {
   if (typeof str !== 'string') return str;
   const m = str.match(WHOLE);
-  if (m) return getPath(vars, m[1]);
+  if (m) {
+    const v = evalToken(vars, m[1]);
+    if (v !== NO_MATCH) return v;
+  }
   return interpolate(str, vars);
 }
 

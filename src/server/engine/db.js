@@ -161,7 +161,7 @@ export function checkResult(q, r) {
     case 'valueContains': {
       needSelect();
       if (!n) throw new Error('hasil kosong, tidak ada nilai untuk dicek');
-      const idx = q.column ? r.columns.findIndex((x) => x.toLowerCase() === String(q.column).toLowerCase()) : 0;
+      const idx = q.column ? r.columns.findLastIndex((x) => x.toLowerCase() === String(q.column).toLowerCase()) : 0;
       if (idx < 0) throw new Error(`kolom "${q.column}" tidak ada di hasil (kolom: ${r.columns.join(', ')})`);
       const actual = r.rows[0][idx] === null ? 'NULL' : String(r.rows[0][idx]);
       const ok = c === 'valueEq' ? actual === String(exp) : actual.includes(String(exp));

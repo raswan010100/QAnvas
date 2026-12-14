@@ -17,7 +17,7 @@ export function useSamples(expr: string | undefined): string[] {
   return useMemo(() => {
     if (!v) return [];
     if (v.columns && v.sample?.length) {
-      const i = column ? v.columns.findIndex((c) => c.toLowerCase() === column.toLowerCase()) : 0;
+      const i = column ? v.columns.findLastIndex((c) => c.toLowerCase() === column.toLowerCase()) : 0;
       if (i < 0) return [];
       return v.sample.map((r) => text(r[i])).filter((x) => x !== "").slice(0, 5);
     }

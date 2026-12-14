@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 
 export function ColumnFields({ col, previous, edit }: {
   col: GenColumn;
-  /** nama kolom di atas kolom ini (boleh dirujuk di Pola) */
+  /** nama kolom di atas kolom ini (boleh dirujuk dengan {{nama}}) */
   previous: string[];
   edit: (patch: Partial<GenColumn>) => void;
 }) {
@@ -21,10 +21,9 @@ export function ColumnFields({ col, previous, edit }: {
   );
 
   switch (col.kind) {
-    case "fixed":
-      return input("value", "Nilai (sama di setiap baris)", "misal Aktif");
     case "seq":
       return <Row>{input("start", "Mulai dari", "1", "number")}{input("step", "Langkah", "1", "number")}</Row>;
+    case "fixed":
     case "pattern":
       return <PatternField value={String(col.value ?? "")} columns={previous} onChange={(value) => edit({ value })} />;
     case "fake":

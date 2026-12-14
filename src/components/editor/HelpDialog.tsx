@@ -76,8 +76,44 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <p className="mt-2 text-muted">Setelah run, nama variabel muncul sebagai tombol di panel kartu. Klik tombol itu untuk menyisipkannya ke kolom yang sedang aktif.</p>
         <p className="mt-2">
           Hasil query banyak baris bisa dijadikan isi <b>Generate File</b>: simpan ke variabel dengan pilihan “Seluruh tabel”, lalu di Generate File pakai
-          jenis kolom “Dari variabel” (atau tombol “Petakan dari variabel…”) dan pilih kolom yang diambil. Di Pola, tulis{" "}
-          <code className="rounded bg-canvas px-1 font-mono">{"{nasabah.no_rekening}"}</code> untuk mengambil nilai di baris yang sama.
+          jenis kolom “Dari variabel” (atau tombol “Petakan dari variabel…”), atau tulis{" "}
+          <code className="rounded bg-canvas px-1 font-mono">{"{{nasabah.no_rekening}}"}</code> di kolom “Teks / pola” untuk mengambil nilai di baris yang sama.
+        </p>
+
+        <Heading>Semua isian memakai {"{{ }}"}</Heading>
+        <p>Apa pun yang ditulis di dalam <code className="rounded bg-canvas px-1 font-mono">{"{{ }}"}</code> diganti nilainya, di kartu mana pun:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            Variabel: <code className="rounded bg-canvas px-1 font-mono">{"{{nama}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{nasabah.nama}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{daftar[0]}}"}</code>.
+          </li>
+          <li>
+            Variabel bawaan: <code className="rounded bg-canvas px-1 font-mono">{"{{hari_ini}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{sekarang}}"}</code>, 
+            <code className="rounded bg-canvas px-1 font-mono">{"{{tahun}} {{bulan}} {{hari}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{jam}} {{menit}} {{detik}}"}</code>, 
+            <code className="rounded bg-canvas px-1 font-mono">{"{{run_id}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{workflow}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{profil}}"}</code>.
+          </li>
+          <li>
+            Pembuat nilai (ada titik dua): <code className="rounded bg-canvas px-1 font-mono">{"{{acak:13}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{huruf:3}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{urut:4}}"}</code>, 
+            <code className="rounded bg-canvas px-1 font-mono">{"{{angka:1-31}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{pilih:A|B}}"}</code>. Nilainya baru di setiap tempat; di Generate File, berbeda di setiap baris.
+          </li>
+          <li>
+            Format setelah <code className="rounded bg-canvas px-1 font-mono">|</code>: <code className="rounded bg-canvas px-1 font-mono">{"{{saldo|desimal:2|pad:14}}"}</code>, <code className="rounded bg-canvas px-1 font-mono">{"{{hari_ini|tanggal:YYYYMMDD}}"}</code>.
+          </li>
+        </ul>
+        <pre className="mt-2 overflow-auto rounded-lg bg-canvas p-2.5 font-mono text-xs">{"TRF_{{tahun}}{{bulan}}{{hari}}_{{acak:4}}.csv\n{{folder_tujuan}}/{{hari_ini|tanggal:YYYY-MM}}\nL00003{{acak:13}}"}</pre>
+        <p className="mt-2">
+          Di Generate File, <code className="rounded bg-canvas px-1 font-mono">{"{{nasabah.nama}}"}</code> berarti nama di baris yang sama; di kartu lain artinya seluruh daftar nama. Kurung tunggal{" "}
+          <code className="rounded bg-canvas px-1 font-mono">{"{ }"}</code> adalah teks biasa, jadi JSON dan SQL tidak ikut terganti.
+        </p>
+
+        <Heading>Variabel workflow dan Set Variabel</Heading>
+        <p>
+          Nilai yang sama untuk semua kartu (folder tujuan, host, kode bank) diatur di tombol <b>Variabel</b> di toolbar. Di sana juga bisa dibuat profil
+          lingkungan (misal DEV, SIT, UAT) dengan nilai berbeda per profil; profil yang dipakai dipilih di toolbar sebelum Jalankan. Centang <b>Rahasia</b>{" "}
+          untuk password: nilainya tidak dikirim ke browser, tidak ikut Export, dan disamarkan di log.
+        </p>
+        <p className="mt-2">
+          Untuk membuat atau mengubah nilai di tengah alur, pakai kartu <b>Set Variabel</b>. Nomor referensi acak yang harus sama di beberapa kartu dibuat sekali
+          di sana, misal <code className="rounded bg-canvas px-1 font-mono">{"L00003{{acak:13}}"}</code>, lalu dipakai dengan <code className="rounded bg-canvas px-1 font-mono">{"{{no_ref}}"}</code>.
         </p>
 
         <Heading>Warna kartu saat run</Heading>

@@ -1,6 +1,6 @@
 // Pustaka format nilai (Generate File, Baca File, Verify), misalnya 75000 → 00000007500000.
 // Satu daftar filter dipakai dua cara, jadi hasilnya selalu sama:
-//   1. di token Pola:    {nasabah.saldo|desimal:2|pad:14}
+//   1. di dalam {{ }}:   {{nasabah.saldo|desimal:2|pad:14}}
 //   2. jendela Format:   langkah-langkah yang dipilih dari katalog (disimpan sebagai fmt.steps)
 // Nilai kosong tidak diformat (tetap kosong), kecuali dengan filter "kosong:X".
 
@@ -259,7 +259,7 @@ export function checkStep(s: FormatStep): string | null {
   return null;
 }
 
-/** Urai bagian setelah | di token Pola ("desimal:2", "pad:14") menjadi langkah, beserta pesan kesalahan. */
+/** Urai bagian setelah | di dalam {{ }} ("desimal:2", "pad:14") menjadi langkah, beserta pesan kesalahan. */
 export function parseFilters(parts: string[]): { steps: FormatStep[]; errors: string[] } {
   const steps: FormatStep[] = [];
   const errors: string[] = [];
@@ -299,7 +299,7 @@ export function formatSteps(fmt: ValueFormat | undefined): FormatStep[] {
   return steps;
 }
 
-/** Ringkasan langkah, misal "|desimal:2|pad:14" (sama dengan penulisan di token Pola). */
+/** Ringkasan langkah, misal "|desimal:2|pad:14" (sama dengan penulisan di dalam {{ }}). */
 export const describeSteps = (steps: FormatStep[]) => steps.map((s) => `|${s.name}${s.arg !== null && s.arg !== "" ? `:${s.arg}` : ""}`).join("");
 
 const isBlank = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");

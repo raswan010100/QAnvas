@@ -3,6 +3,7 @@
 // counts = jumlah baris aslinya. Variabel yang belum ada ditampilkan sebagai ‹nama.kolom #1›.
 import { generateData } from "@/server/engine/datagen";
 import { problems } from "@/shared/validate";
+import { builtinValues } from "@/shared/wfvars";
 import { body, fail, handle, json } from "@/server/http";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export const POST = handle(async (req: Request) => {
   const p = problems({ type: "generate", data: data as never }).filter((x) => !x.includes("folder tujuan"));
   if (p.length) return fail(p.join(", "));
   try {
-    return json(generateData(data, { limit: 8, vars: raw.vars || {}, counts: raw.counts || {}, placeholders: true }));
+    // variabel bawaan ({{hari_ini}}, {{jam}}, …) selalu punya nilai, juga di pratinjau
+    const vars = { ...builtinValues({ runId: "pratinjau", workflow: "", profile: "" }), ...(raw.vars || {}) };
+    return json(generateData(data, { limit: 8, vars, counts: raw.counts || {}, placeholders: true }));
   } catch (e) {
     return fail((e as Error).message);
   }

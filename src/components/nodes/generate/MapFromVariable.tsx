@@ -91,7 +91,7 @@ export function MapFromVariable({ update }: { update: NodeFormProps<"generate">[
                 </span>
               </div>
               <div className="mb-2 grid max-h-48 grid-cols-2 gap-x-3 overflow-auto">
-                {table.columns.map((c) => (
+                {[...new Set(table.columns)].map((c) => (
                   <Checkbox key={c} checked={picked.includes(c)} onChange={(v) => toggle(c, v)}>
                     <span className="font-mono text-xs">{c}</span>
                   </Checkbox>

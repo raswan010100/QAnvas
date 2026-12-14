@@ -33,7 +33,7 @@ export function VarColumnFields({ col, edit }: { col: GenColumn; edit: (patch: P
               <Select value={match ?? current} onValueChange={(v) => edit({ varColumn: v })}>
                 <option value="">— pilih kolom —</option>
                 {current && !match && <option value={current}>{current} (tidak ada di run terakhir)</option>}
-                {known.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                {[...new Set(known.columns)].map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             ) : (
               <Input value={col.varColumn ?? ""} placeholder="misal no_rekening" onChange={(e) => edit({ varColumn: e.target.value })} />
