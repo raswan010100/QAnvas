@@ -4,15 +4,18 @@ import { api } from "@/lib/api";
 import { useEditor } from "@/stores/editor";
 import type { RunEvent } from "@/shared/types";
 
-/** Jalankan workflow dan terima log / status / variabel lewat Server-Sent Events. */
+/**
+ * Jalankan workflow dari satu kartu Start (tombol ▶ di kartu itu),
+ * lalu terima log / status / variabel lewat Server-Sent Events.
+ */
 export function useRun(flush: () => Promise<void>) {
-  return useCallback(async () => {
+  return useCallback(async (startId: string) => {
     const store = useEditor.getState();
     if (store.running) return;
     await flush();
-    store.startRun();
+    store.startRun(startId);
     try {
-      const { runId } = await api.runWorkflow(store.workflow.id);
+      const { runId } = await api.runWorkflow(store.workflow.id, startId);
       const es = new EventSource(api.runEventsUrl(runId));
       es.onmessage = (m) => {
         const ev = JSON.parse(m.data) as RunEvent;

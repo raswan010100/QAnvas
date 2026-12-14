@@ -24,7 +24,8 @@ export const api = {
   createWorkflow: (wf: Partial<Workflow>) => request<Workflow>("/api/workflows", { method: "POST", body: send(wf) }),
   saveWorkflow: (wf: Workflow) => request<Workflow>(`/api/workflows/${wf.id}`, { method: "PUT", body: send(wf) }),
   deleteWorkflow: (id: string) => request<null>(`/api/workflows/${id}`, { method: "DELETE" }),
-  runWorkflow: (id: string) => request<{ runId: string }>(`/api/workflows/${id}/run`, { method: "POST" }),
+  runWorkflow: (id: string, startId?: string) =>
+    request<{ runId: string }>(`/api/workflows/${id}/run`, { method: "POST", body: JSON.stringify({ startId }) }),
   runEventsUrl: (runId: string) => `/api/runs/${runId}/events`,
 
   uploadFile(file: File) {

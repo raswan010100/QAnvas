@@ -8,7 +8,7 @@ const STEPS = [
   ["Tambah kartu", "Seret kartu dari daftar di kiri ke kanvas, atau klik dua kali kartu di daftar."],
   ["Sambungkan", "Tarik dari titik bulat di kanan sebuah kartu ke kartu berikutnya. Run berjalan mengikuti kabel, dimulai dari kartu Start."],
   ["Isi kartu", "Klik kartu untuk membuka isiannya di panel kanan. Tanda ⚠ di kartu berarti masih ada isian yang kurang."],
-  ["Jalankan", "Tekan tombol Jalankan. Prosesnya tampil di panel Log di bawah, dan setiap kartu berubah warna sesuai hasilnya."],
+  ["Jalankan", "Tekan tombol ▶ di kartu Start. Yang dijalankan hanya kartu yang tersambung ke Start itu, jadi beberapa alur bisa disimpan dalam satu workflow dengan Start masing-masing. Prosesnya tampil di panel Log, dan setiap kartu berubah warna sesuai hasilnya."],
   ["Lihat hasil", "Klik link /runs/… di log untuk membuka screenshot atau file hasil. Tab Variabel menampilkan nilai yang diambil."],
 ];
 
@@ -108,7 +108,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <Heading>Variabel workflow dan Set Variabel</Heading>
         <p>
           Nilai yang sama untuk semua kartu (folder tujuan, host, kode bank) diatur di tombol <b>Variabel</b> di toolbar. Di sana juga bisa dibuat profil
-          lingkungan (misal DEV, SIT, UAT) dengan nilai berbeda per profil; profil yang dipakai dipilih di toolbar sebelum Jalankan. Centang <b>Rahasia</b>{" "}
+          lingkungan (misal DEV, SIT, UAT) dengan nilai berbeda per profil; profil yang dipakai dipilih di toolbar sebelum menjalankan. Centang <b>Rahasia</b>{" "}
           untuk password: nilainya tidak dikirim ke browser, tidak ikut Export, dan disamarkan di log.
         </p>
         <p className="mt-2">

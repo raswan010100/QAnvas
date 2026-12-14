@@ -6,7 +6,7 @@ export function StartForm({ data, update }: NodeFormProps<"start">) {
   return (
     <>
       <NameField data={data} update={update} />
-      <Hint>Run dimulai dari kartu ini, lalu mengikuti sambungan.</Hint>
+      <Hint>Tekan ▶ di kartu ini untuk menjalankan semua kartu yang tersambung dengannya.</Hint>
     </>
   );
 }

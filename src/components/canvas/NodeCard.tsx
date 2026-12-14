@@ -1,5 +1,8 @@
 "use client";
-import { memo } from "react";
+import { memo, useContext } from "react";
+import { Loader2, Play } from "lucide-react";
+import { useEditor } from "@/stores/editor";
+import { RunFromStart } from "./run-context";
 import { NODE_METAS } from "@/components/nodes/metas";
 import { problems } from "@/shared/validate";
 import type { NodeStatus, WorkflowNode } from "@/shared/types";
@@ -33,10 +36,11 @@ export const NodeCard = memo(function NodeCard({ node, selected, status }: { nod
         <span className="grid size-7 flex-none place-items-center rounded-lg text-white" style={{ background: meta.color }}>
           <Icon className="size-4" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <b className="block truncate font-display text-sm font-semibold">{node.data.name}</b>
           <span className="block truncate text-xs text-muted">{meta.summary(node.data as never)}</span>
         </div>
+        {node.type === "start" && <RunButton id={node.id} name={node.data.name} />}
       </div>
       {issues.length > 0 && (
         <div className="px-3 pb-2 text-[11.5px] text-danger">
@@ -58,5 +62,28 @@ function Port({ side }: { side: "in" | "out" }) {
         side === "in" ? "-left-[9px]" : "-right-[9px]",
       )}
     />
+  );
+}
+
+/** Tombol ▶ di kartu Start: simpan lalu jalankan semua kartu yang tersambung ke kartu ini. */
+function RunButton({ id, name }: { id: string; name: string }) {
+  const run = useContext(RunFromStart);
+  const running = useEditor((s) => s.running);
+  const mine = useEditor((s) => s.runningStart === id);
+  return (
+    <button
+      type="button"
+      data-run
+      disabled={running}
+      onClick={() => run(id)}
+      title={running ? (mine ? "Sedang berjalan…" : "Tunggu run yang sedang berjalan selesai") : `Jalankan dari "${name}"`}
+      aria-label={`Jalankan dari ${name}`}
+      className={cn(
+        "grid size-8 flex-none place-items-center rounded-full text-white transition",
+        mine ? "bg-warning" : "bg-success hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40",
+      )}
+    >
+      {mine ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4 translate-x-px fill-current" />}
+    </button>
   );
 }

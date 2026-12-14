@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Braces, CircleHelp, Play } from "lucide-react";
+import { Braces, CircleHelp, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
@@ -14,11 +14,13 @@ import { ThemeMenu } from "./ThemeMenu";
 const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Menyimpan…", saved: "Tersimpan", error: "Gagal simpan" };
 const headerInput = "min-h-9 rounded-lg border border-white/25 bg-white/10 px-2.5 text-white placeholder:text-white/60";
 
-export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[]; flush: () => Promise<void>; run: () => void; onHelp: () => void }) {
+export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flush: () => Promise<void>; onHelp: () => void }) {
   const router = useRouter();
   const workflow = useEditor((s) => s.workflow);
   const saveState = useEditor((s) => s.saveState);
   const running = useEditor((s) => s.running);
+  // nama kartu Start yang sedang berjalan, untuk penanda di toolbar
+  const runningName = useEditor((s) => s.workflow.nodes.find((n) => n.id === s.runningStart)?.data.name);
   const setName = useEditor((s) => s.setName);
   const [importing, setImporting] = useState(false);
   const [varsOpen, setVarsOpen] = useState(false);
@@ -85,7 +87,7 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
       {(workflow.profiles?.length ?? 0) > 0 && (
         <select
           aria-label="Profil lingkungan"
-          title="Profil lingkungan yang dipakai saat Jalankan"
+          title="Profil lingkungan yang dipakai saat menjalankan workflow"
           className={`${headerInput} w-28`}
           value={workflow.profile ?? ""}
           onChange={(e) => setVarsConfig({ profile: e.target.value })}
@@ -96,10 +98,12 @@ export function Toolbar({ list, flush, run, onHelp }: { list: WorkflowSummary[];
           ))}
         </select>
       )}
-      <Button variant="inverse" onClick={run} disabled={running} title="Simpan lalu jalankan workflow dari kartu Start">
-        <Play className="size-4" />
-        {running ? "Berjalan…" : "Jalankan"}
-      </Button>
+      {running && (
+        <span role="status" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white/15 px-3 text-sm font-medium text-white">
+          <Loader2 className="size-4 animate-spin" />
+          Berjalan{runningName ? ` dari ${runningName}` : ""}…
+        </span>
+      )}
       <ImportDialog open={importing} onClose={() => setImporting(false)} flush={flush} />
       {varsOpen && <WorkflowVarsDialog open onClose={() => setVarsOpen(false)} />}
     </header>

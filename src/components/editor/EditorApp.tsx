@@ -12,6 +12,7 @@ import type { Workflow, WorkflowSummary } from "@/shared/types";
 import { GettingStarted } from "@/components/canvas/GettingStarted";
 import { HelpDialog } from "./HelpDialog";
 import { Toolbar } from "./Toolbar";
+import { RunFromStart } from "@/components/canvas/run-context";
 
 type Props = { initial: Workflow; list: WorkflowSummary[] };
 
@@ -50,7 +51,8 @@ function EditorApp({ initial, list: initialList }: Props) {
 
   return (
     <div className="grid h-screen grid-rows-[auto_1fr] overflow-hidden max-[900px]:h-auto max-[900px]:overflow-auto">
-      <Toolbar list={list} flush={flush} run={run} onHelp={() => setHelp(true)} />
+      <Toolbar list={list} flush={flush} onHelp={() => setHelp(true)} />
+      <RunFromStart.Provider value={run}>
       <div
         style={columns}
         className="grid min-h-0 grid-cols-[var(--left)_minmax(0,1fr)_var(--right)] grid-rows-[1fr_180px] max-[900px]:grid-cols-1 max-[900px]:grid-rows-[auto_55vh_auto_auto]"
@@ -60,6 +62,7 @@ function EditorApp({ initial, list: initialList }: Props) {
         <PropertyPanel />
         <LogPanel />
       </div>
+      </RunFromStart.Provider>
       <HelpDialog open={help} onClose={() => setHelp(false)} />
     </div>
   );
