@@ -39,7 +39,7 @@ export function DataPreview({ data }: { data: GenerateData }) {
           <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-line">
             <table className="w-max min-w-full border-collapse text-xs">
               <thead className="sticky top-0 bg-canvas">
-                <tr>{result.headers.map((h) => <th key={h} className="border-b border-line px-2 py-1 text-left">{h}</th>)}</tr>
+                <tr>{result.headers.map((h, i) => <th key={i} className="border-b border-line px-2 py-1 text-left">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {result.rows.map((row, i) => (

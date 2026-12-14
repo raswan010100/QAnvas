@@ -34,7 +34,13 @@ async function browserFor(show, shared, ctx) {
     throw e;
   }
   shared.browserShown = show;
-  shared.context = await shared.browser.newContext(state ? { storageState: state } : {});
+  // Server uji internal sering memakai sertifikat self-signed / CA internal (net::ERR_CERT_AUTHORITY_INVALID).
+  // Bawaan: error sertifikat diabaikan. Set IGNORE_HTTPS_ERRORS=false di .env untuk mewajibkan sertifikat valid.
+  const ignoreHTTPSErrors = process.env.IGNORE_HTTPS_ERRORS !== 'false';
+  shared.context = await shared.browser.newContext({
+    ignoreHTTPSErrors,
+    ...(state ? { storageState: state } : {}),
+  });
   if (state) ctx.log('info', `Browser dibuka ulang (${show ? 'ditampilkan' : 'tersembunyi'}), sesi login dibawa`);
   return shared.context;
 }
