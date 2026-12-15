@@ -87,7 +87,7 @@ export function ApiForm({ data, update }: NodeFormProps<"api">) {
         </Row>
         <div className="mb-1.5 flex justify-end"><CollapseAll items={data.saves} onChange={saves.collapseAll} /></div>
         {data.saves.map((s, i) => (
-          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={apiMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)} collapsed={isCollapsed(s)} onToggle={() => saves.toggle(i)} summary={summarize.apiSave(s)}>
+          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={apiMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)} collapsed={isCollapsed(s)} onToggle={() => saves.toggle(i)} drag={{ group: "saves", index: i, onMove: saves.moveTo }} summary={summarize.apiSave(s)}>
             <ApiSaveItem s={s} edit={(patch) => saves.edit(i, patch)} />
           </ItemCard>
         ))}

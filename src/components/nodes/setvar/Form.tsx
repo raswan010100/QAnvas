@@ -31,7 +31,7 @@ export function SetvarForm({ data, update }: NodeFormProps<"setvar">) {
       <NameField data={data} update={update} />
       <Section title="Variabel" actions={<CollapseAll items={data.items} onChange={items.collapseAll} />}>
         {data.items.map((x, i) => (
-          <ItemCard key={i} title={`Variabel ${i + 1}`} accent={setvarMeta.color} onMove={(dir) => items.move(i, dir)} onRemove={() => items.remove(i)} collapsed={isCollapsed(x)} onToggle={() => items.toggle(i)} summary={summarize.setvar(x)}>
+          <ItemCard key={i} title={`Variabel ${i + 1}`} accent={setvarMeta.color} onMove={(dir) => items.move(i, dir)} onRemove={() => items.remove(i)} collapsed={isCollapsed(x)} onToggle={() => items.toggle(i)} drag={{ group: "items", index: i, onMove: items.moveTo }} summary={summarize.setvar(x)}>
             <SetVarItemFields x={x} edit={(patch) => items.edit(i, patch)} />
           </ItemCard>
         ))}

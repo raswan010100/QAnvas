@@ -23,7 +23,7 @@ export function VerifyForm({ data, update }: NodeFormProps<"verify">) {
       </Field>
       <Section title="Kondisi" actions={<CollapseAll items={data.conditions} onChange={conds.collapseAll} />}>
         {data.conditions.map((c, i) => (
-          <ItemCard key={i} title={`Kondisi ${i + 1}`} accent={verifyMeta.color} onMove={(dir) => conds.move(i, dir)} onRemove={() => conds.remove(i)} collapsed={isCollapsed(c)} onToggle={() => conds.toggle(i)} summary={summarize.condition(c)}>
+          <ItemCard key={i} title={`Kondisi ${i + 1}`} accent={verifyMeta.color} onMove={(dir) => conds.move(i, dir)} onRemove={() => conds.remove(i)} collapsed={isCollapsed(c)} onToggle={() => conds.toggle(i)} drag={{ group: "conditions", index: i, onMove: conds.moveTo }} summary={summarize.condition(c)}>
             <ConditionItem c={c} edit={(patch) => conds.edit(i, patch)} />
           </ItemCard>
         ))}
