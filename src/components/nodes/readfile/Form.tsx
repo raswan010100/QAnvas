@@ -4,7 +4,9 @@ import { Field, Hint, Section } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ItemCard } from "@/components/ui/item-card";
 import { Segmented } from "@/components/ui/segmented";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { ExtractItem } from "./ExtractItem";
@@ -31,9 +33,9 @@ export function ReadFileForm({ data, update }: NodeFormProps<"readfile">) {
           <Input value={data.sheet} placeholder="Sheet1" onChange={(e) => update((d) => void (d.sheet = e.target.value))} />
         </Field>
       </Section>
-      <Section title="Ambil nilai ke variabel">
+      <Section title="Ambil nilai ke variabel" actions={<CollapseAll items={data.extracts} onChange={extracts.collapseAll} />}>
         {data.extracts.map((x, i) => (
-          <ItemCard key={i} title={`Nilai ${i + 1}`} accent={readfileMeta.color} onMove={(dir) => extracts.move(i, dir)} onRemove={() => extracts.remove(i)}>
+          <ItemCard key={i} title={`Nilai ${i + 1}`} accent={readfileMeta.color} onMove={(dir) => extracts.move(i, dir)} onRemove={() => extracts.remove(i)} collapsed={isCollapsed(x)} onToggle={() => extracts.toggle(i)} summary={summarize.extract(x)}>
             <ExtractItem x={x} edit={(patch) => extracts.edit(i, patch)} />
           </ItemCard>
         ))}

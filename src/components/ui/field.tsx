@@ -41,10 +41,13 @@ export function Row({ cols = "1fr 1fr", children, className }: { cols?: string; 
 }
 
 /** Judul bagian di panel properti. */
-export function Section({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Section({ title, actions, children }: { title: string; actions?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <section className="mt-5 first:mt-0">
-      <h3 className="mb-2.5 font-display text-[13px] font-semibold text-muted">{title}</h3>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h3 className="font-display text-[13px] font-semibold text-muted">{title}</h3>
+        {actions}
+      </div>
       {children}
     </section>
   );

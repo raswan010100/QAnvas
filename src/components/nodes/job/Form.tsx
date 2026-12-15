@@ -5,7 +5,9 @@ import { Input, Textarea } from "@/components/ui/input";
 import { ItemCard } from "@/components/ui/item-card";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Segmented } from "@/components/ui/segmented";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { jobMeta } from "./meta";
@@ -61,9 +63,9 @@ export function JobForm({ data, update }: NodeFormProps<"job">) {
         <Hint>Job dihentikan kalau melewati timeout. Run gagal kalau exit code berbeda dari yang diisi.</Hint>
       </Section>
 
-      <Section title="Simpan hasil ke variabel">
+      <Section title="Simpan hasil ke variabel" actions={<CollapseAll items={data.saves} onChange={saves.collapseAll} />}>
         {data.saves.map((s, i) => (
-          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={jobMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)}>
+          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={jobMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)} collapsed={isCollapsed(s)} onToggle={() => saves.toggle(i)} summary={summarize.jobSave(s)}>
             <JobSaveItem s={s} edit={(patch) => saves.edit(i, patch)} />
           </ItemCard>
         ))}

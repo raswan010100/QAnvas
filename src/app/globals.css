@@ -70,3 +70,21 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Pencarian di panel kanan (PanelSearch): teks yang cocok dan kolom isian yang cocok */
+::highlight(qa-search) {
+  background-color: color-mix(in srgb, #facc15 45%, transparent);
+  color: inherit;
+}
+::highlight(qa-search-current) {
+  background-color: #f97316;
+  color: #fff;
+}
+[data-search-hit="yes"] {
+  outline: 2px solid color-mix(in srgb, #facc15 80%, transparent);
+  outline-offset: 1px;
+}
+[data-search-hit="current"] {
+  outline: 2px solid #f97316;
+  outline-offset: 1px;
+}
