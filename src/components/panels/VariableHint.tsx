@@ -1,6 +1,7 @@
 "use client";
 import { useEditor } from "@/stores/editor";
 import { BUILTIN_VARS } from "@/shared/wfvars";
+import { openLibrary } from "@/components/editor/LibraryDialog";
 
 /** Memasukkan teks ke input/textarea dengan cara yang tetap memicu onChange React. */
 function insertInto(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
@@ -65,6 +66,9 @@ export function VariableHint({ getField }: { getField: () => HTMLInputElement | 
           {chips(runNames.map((n) => ({ name: n, title: vars[n].preview })))}
         </div>
       )}
+      <button type="button" onClick={openLibrary} className="font-medium text-accent hover:underline">
+        Lihat penjelasan semua nilai dan format di Pustaka →
+      </button>
       <div>
         Bawaan:
         {chips(BUILTIN_VARS.map((b) => ({ name: b.name, title: `${b.desc}, misal ${b.example}` })), true)}

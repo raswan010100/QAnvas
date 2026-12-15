@@ -47,10 +47,12 @@ const DATE_TYPES = { tahun: "year", bulan: "month", hari: "day", jam: "hour", me
 /** Nama pembuat nilai: tidak boleh dipakai sebagai nama variabel. */
 export const GENERATOR_NAMES: ReadonlySet<string> = new Set([...Object.keys(LENGTH_TYPES), "urut", "angka", "pilih"]);
 /** Path variabel: nama, nama.properti, daftar[0], tabel.kolom[1] … */
-export const VAR_PATH = "[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+|\\[\\d+\\])*";
+/** Nama properti / kolom setelah titik: boleh berisi spasi dan tanda hubung di tengah (judul kolom file, misal "Nomor Aplikasi"). */
+const SEGMENT = "[A-Za-z0-9_](?:[A-Za-z0-9_ \\-]*[A-Za-z0-9_])?";
+export const VAR_PATH = `[A-Za-z_][A-Za-z0-9_]*(?:\\.${SEGMENT}|\\[\\d+\\])*`;
 const PATH_RE = new RegExp(`^${VAR_PATH}$`);
 /** {{variabel.kolom}} dengan kolom berupa nama biasa (bukan [0] dan bukan properti bertingkat) */
-const VAR_COLUMN = /^([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z0-9_]+)$/;
+const VAR_COLUMN = new RegExp(`^([A-Za-z_][A-Za-z0-9_]*)\\.(${SEGMENT})$`);
 
 /**
  * Pisahkan isi {{ }} dari formatnya: "nasabah.saldo|desimal:2|pad:14" → ["nasabah.saldo", ["desimal:2", "pad:14"]].
@@ -109,6 +111,10 @@ function parseToken(raw: string, columns: string[]): Exclude<PatternToken, { typ
   const v = key.match(VAR_COLUMN);
   if (v) return { type: "varcol", name: v[1], column: v[2] };
   if (PATH_RE.test(key)) return { type: "var", path: key };
+  // salah ketik nama kolom (huruf besar/kecil atau spasi berbeda)
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+  const similar = columns.find((c) => norm(c) === norm(key));
+  if (similar) return `${show}: maksud Anda {{${similar}}}? Nama kolom harus ditulis sama persis`;
   return `${show}: isi tidak dikenal (tulis nama variabel, nama kolom di atas, atau pembuat nilai seperti {{acak:6}})`;
 }
 

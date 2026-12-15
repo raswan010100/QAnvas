@@ -318,8 +318,9 @@ function activeData(node) {
 function prepareData(node, vars) {
   const d = activeData(node);
   if (node.type !== 'generate') return interpolateDeep(d, vars);
+  // isi kolom teks disisihkan dulu: {{id}} di sana merujuk kolom lain, bukan variabel, jadi tidak boleh diganti di sini
   const raw = (d.columns || []).map((c) => (TEXT_KINDS.has(c.kind) ? c.value : undefined));
-  const out = interpolateDeep(d, vars);
+  const out = interpolateDeep({ ...d, columns: (d.columns || []).map((c, i) => (raw[i] === undefined ? c : { ...c, value: '' })) }, vars);
   out.columns = (out.columns || []).map((c, i) => (raw[i] === undefined ? c : { ...c, value: raw[i] }));
   return out;
 }

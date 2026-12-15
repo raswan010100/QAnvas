@@ -145,6 +145,10 @@ Nama pembuat nilai (`acak`, `huruf`, `kecil`, `alnum`, `hex`, `urut`, `angka`, `
 
 Workflow lama yang masih memakai kurung tunggal di kolom Pola (`{acak:13}`) diubah otomatis ke `{{acak:13}}` saat dibuka atau di-import.
 
+**Pustaka nilai:** tombol **Pustaka** di toolbar (atau tautan *Lihat penjelasan semua nilai* di panel kanan) membuka penjelasan lengkap semua yang bisa dipakai di dalam `{{ }}`: variabel bawaan beserta nilainya hari ini, pembuat nilai, rujukan (`{{tabel.kolom}}`, `{{daftar[0]}}`, …), 32 format dengan contoh hasilnya, data acak realistis, variabel workflow (nilai rahasia disamarkan), dan variabel dari run terakhir beserta nilainya. Bisa dicari, dan setiap nilai punya tombol salin.
+
+Nama kolom berspasi atau bertanda hubung (judul kolom file, misal `Nomor Aplikasi`, `no-rek`) bisa dipakai langsung: `{{pengajuan.Nomor Aplikasi}}`.
+
 ### Variabel bawaan dan format
 
 Selalu tersedia tanpa dibuat (semua diambil saat run dimulai, jadi sama di semua kartu):

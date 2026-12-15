@@ -26,7 +26,7 @@ function usedVars(data: GenerateData) {
   const names = new Set<string>();
   for (const c of data.columns) {
     if (c.kind === "var" && c.varName) names.add(c.varName);
-    if (c.kind === "pattern" || c.kind === "fixed") for (const m of String(c.value ?? "").matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.[A-Za-z0-9_]+\s*(?:\|[^{}]*)?\}\}/g)) names.add(m[1]);
+    if (c.kind === "pattern" || c.kind === "fixed") for (const m of String(c.value ?? "").matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.[A-Za-z0-9_][A-Za-z0-9_ -]*\s*(?:\|[^{}]*)?\}\}/g)) names.add(m[1]);
   }
   return [...names];
 }
