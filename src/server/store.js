@@ -85,6 +85,17 @@ function cleanVars(input, prev) {
 
 const cleanProfiles = (p) => [...new Set((Array.isArray(p) ? p : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 20);
 
+/**
+ * Isian rahasia kartu asal untuk kartu hasil tempel. Kalau kartu asal sudah dihapus, isiannya kosong
+ * dan harus diisi ulang.
+ */
+async function copiedSecret(id, saved, prevNodes, from, key) {
+  if (!from || typeof from.node !== 'string') return '';
+  const same = from.workflow === id || !from.workflow;
+  const source = same ? saved.get(from.node) || prevNodes.get(from.node) : (await getWorkflow(String(from.workflow)))?.nodes.find((x) => x.id === from.node);
+  return source?.data?.[key] || '';
+}
+
 /** Simpan workflow. Rahasia diisi langsung di kartu; MASK berarti pertahankan nilai lama. */
 export async function saveWorkflow(id, input) {
   await ready();
@@ -92,13 +103,21 @@ export async function saveWorkflow(id, input) {
   if (input.syntax !== undefined && input.syntax < CURRENT_SYNTAX) input = upgradeWorkflow(input);
   const prev = await getWorkflow(id);
   const prevNodes = new Map((prev?.nodes || []).map((n) => [n.id, n]));
-  const nodes = (input.nodes || []).map((n) => {
+  const nodes = [];
+  const saved = new Map(); // kartu yang sudah diproses di penyimpanan ini (salinan dari salinan yang belum tersimpan)
+  for (const n of input.nodes || []) {
     const data = { ...(n.data || {}) };
+    // kartu hasil copy-paste: _copyFrom menunjuk kartu asal (boleh di workflow lain)
+    const copied = data._copyFrom;
+    delete data._copyFrom;
     for (const k of SECRET_FIELDS) {
-      if (data[k] === MASK) data[k] = prevNodes.get(n.id)?.data?.[k] || '';
+      if (data[k] !== MASK) continue;
+      const own = prevNodes.get(n.id);
+      data[k] = own ? own.data?.[k] || '' : (await copiedSecret(id, saved, prevNodes, copied, k)) || '';
     }
-    return { id: String(n.id), type: n.type, position: n.position || { x: 0, y: 0 }, data };
-  });
+    saved.set(String(n.id), { data });
+    nodes.push({ id: String(n.id), type: n.type, position: n.position || { x: 0, y: 0 }, data });
+  }
   const wf = {
     id,
     name: String(input.name || 'Workflow tanpa nama').slice(0, 120),

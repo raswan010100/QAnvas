@@ -12,23 +12,29 @@ import { ZoomControls } from "./ZoomControls";
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; moved: boolean }
-  | { kind: "move"; id: string; dx: number; dy: number; moved: boolean }
+  | { kind: "move"; sx: number; sy: number; origins: Record<string, { x: number; y: number }>; moved: boolean }
+  | { kind: "box"; sx: number; sy: number; base: string[] }
   | { kind: "wire"; from: string };
 
-/** Kanvas: geser latar, pindahkan kartu, tarik kabel, dan terima kartu dari palet. */
+/**
+ * Kanvas: geser latar, pilih dan pindahkan kartu (sendiri-sendiri atau berkelompok), tarik kabel,
+ * dan terima kartu dari palet. Shift + klik / Shift + seret / klik dua kali Start = pilih banyak kartu.
+ */
 export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [pending, setPending] = useState<{ from: string; x: number; y: number } | null>(null);
   const [panning, setPanning] = useState(false);
   const [wireMenu, setWireMenu] = useState<{ edge: Edge; x: number; y: number } | null>(null);
+  // kotak pilihan (Shift + seret di area kosong), dalam koordinat kanvas
+  const [box, setBox] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
 
   const { nodes } = useEditor((s) => s.workflow);
   const pan = useEditor((s) => s.pan);
   const zoom = useEditor((s) => s.zoom);
-  const selectedId = useEditor((s) => s.selectedId);
+  const selection = useEditor((s) => s.selection);
   const status = useEditor((s) => s.status);
-  const { addNode, moveNode, commitMove, select, setPan, setView, connect, removeNode, disconnect } = useEditor.getState();
+  const { addNode, moveNodes, commitMove, select, toggleSelect, setSelection, selectFlow, setPan, setView, connect, removeSelection, disconnect } = useEditor.getState();
 
   // posisi pointer dalam koordinat kanvas (setelah digeser dan di-zoom)
   const toWorld = (e: { clientX: number; clientY: number }) => {
@@ -67,10 +73,25 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       return;
     }
     if (id) {
-      const node = useEditor.getState().workflow.nodes.find((n) => n.id === id)!;
+      // Shift + klik: tambah / buang dari pilihan, tanpa menggeser
+      if (e.shiftKey) {
+        toggleSelect(id);
+        return;
+      }
+      // klik kartu yang sudah terpilih: geser seluruh pilihan; kartu lain: pilih kartu itu saja
+      const st = useEditor.getState();
+      const moving = st.selection.includes(id) ? st.selection : [id];
+      if (!st.selection.includes(id)) select(id);
+      const origins = Object.fromEntries(st.workflow.nodes.filter((n) => moving.includes(n.id)).map((n) => [n.id, { ...n.position }]));
       const w = toWorld(e);
-      drag.current = { kind: "move", id, dx: w.x - node.position.x, dy: w.y - node.position.y, moved: false };
-      select(id);
+      drag.current = { kind: "move", sx: w.x, sy: w.y, origins, moved: false };
+      return;
+    }
+    // Shift + seret di area kosong: kotak pilihan (menambah ke pilihan yang ada)
+    if (e.shiftKey) {
+      const w = toWorld(e);
+      drag.current = { kind: "box", sx: w.x, sy: w.y, base: useEditor.getState().selection };
+      setBox({ x1: w.x, y1: w.y, x2: w.x, y2: w.y });
       return;
     }
     drag.current = { kind: "pan", sx: e.clientX - pan.x, sy: e.clientY - pan.y, moved: false };
@@ -78,12 +99,18 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    pointer.current = { clientX: e.clientX, clientY: e.clientY };
     const d = drag.current;
     if (!d) return;
     if (d.kind === "move") {
       const w = toWorld(e);
       d.moved = true;
-      moveNode(d.id, { x: snap(w.x - d.dx), y: snap(w.y - d.dy) });
+      // semua kartu bergeser sejauh yang sama, jadi susunannya tetap
+      const dx = snap(w.x - d.sx), dy = snap(w.y - d.sy);
+      moveNodes(Object.fromEntries(Object.entries(d.origins).map(([id, o]) => [id, { x: o.x + dx, y: o.y + dy }])));
+    } else if (d.kind === "box") {
+      const w = toWorld(e);
+      setBox({ x1: d.sx, y1: d.sy, x2: w.x, y2: w.y });
     } else if (d.kind === "wire") {
       setPending({ from: d.from, ...toWorld(e) });
     } else {
@@ -102,10 +129,35 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       setPending(null);
     } else if (d.kind === "move") {
       if (d.moved) commitMove();
+    } else if (d.kind === "box") {
+      const w = toWorld(e);
+      setSelection([...d.base, ...nodesInBox(d.sx, d.sy, w.x, w.y)]);
+      setBox(null);
     } else {
       setPanning(false);
       if (!d.moved) select(null);
     }
+  }
+
+  /** Kartu yang bersinggungan dengan kotak (koordinat kanvas); ukuran kartu diambil dari tampilannya. */
+  function nodesInBox(x1: number, y1: number, x2: number, y2: number) {
+    const [l, r, t, b] = [Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2)];
+    return useEditor.getState().workflow.nodes
+      .filter((n) => {
+        const el = ref.current?.querySelector<HTMLElement>(`[data-node="${n.id}"]`);
+        const w = el?.offsetWidth ?? 236, h = el?.offsetHeight ?? 56;
+        return n.position.x < r && n.position.x + w > l && n.position.y < b && n.position.y + h > t;
+      })
+      .map((n) => n.id);
+  }
+
+  // klik dua kali kartu Start: pilih seluruh alurnya
+  function onDoubleClick(e: React.MouseEvent) {
+    // target event bisa kanvas (pointer ditangkap kanvas saat ditekan), jadi cari kartu di posisi kursor
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    if (hit?.closest("[data-run]")) return;
+    const id = hit?.closest<HTMLElement>("[data-node]")?.dataset.node;
+    if (id && useEditor.getState().workflow.nodes.find((n) => n.id === id)?.type === "start") selectFlow(id);
   }
 
   function onDrop(e: React.DragEvent) {
@@ -154,11 +206,46 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
+  // posisi pointer terakhir di kanvas: tempat kartu ditempel (Ctrl/⌘ + V)
+  const pointer = useRef<{ clientX: number; clientY: number } | null>(null);
+
+  // Ctrl/⌘ + C salin kartu terpilih, + V tempel di posisi pointer, + D duplikat, + A pilih semua
+  // (kecuali sedang mengetik atau sedang memilih teks, misalnya di Log)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (!["c", "v", "d", "a"].includes(key)) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (/INPUT|TEXTAREA|SELECT/.test(active?.tagName ?? "") || active?.isContentEditable) return;
+      if (key === "c" && window.getSelection()?.toString()) return;
+      const st = useEditor.getState();
+      if (key === "c" && st.selection.length) st.copySelection();
+      else if (key === "d" && st.selection.length) st.duplicateSelection();
+      else if (key === "a") st.setSelection(st.workflow.nodes.map((n) => n.id));
+      else if (key === "v") {
+        const r = ref.current!.getBoundingClientRect();
+        const p = pointer.current;
+        const inside = p && p.clientX >= r.left && p.clientX <= r.right && p.clientY >= r.top && p.clientY <= r.bottom;
+        const at = toWorld(inside ? p : { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+        // pointer di tengah kartu pertama yang ditempel (kartu kira-kira 236 × 56)
+        if (!st.paste({ x: at.x - 118, y: at.y - 28 })) st.log("warn", "Belum ada kartu yang disalin. Pilih kartu, lalu tekan Ctrl/⌘ + C.");
+      } else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
   // Delete / Backspace: hapus garis yang menunya terbuka, atau kartu terpilih (kecuali sedang mengetik).
   // Escape menutup menu garis.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return setWireMenu(null);
+      if (e.key === "Escape") {
+        setWireMenu(null);
+        if (!/INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement)?.tagName)) select(null);
+        return;
+      }
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement)?.tagName);
       if (typing) return;
@@ -167,12 +254,11 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
         setWireMenu(null);
         return;
       }
-      const id = useEditor.getState().selectedId;
-      if (id) removeNode(id);
+      removeSelection();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [removeNode, disconnect, wireMenu]);
+  }, [removeSelection, disconnect, select, wireMenu]);
 
   return (
     <main
@@ -183,14 +269,21 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onDoubleClick={onDoubleClick}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
       <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
         <Wires pending={pending} selected={wireMenu?.edge ?? null} onSelect={onSelectWire} />
         {nodes.map((n) => (
-          <NodeCard key={n.id} node={n} selected={n.id === selectedId} status={status[n.id]} />
+          <NodeCard key={n.id} node={n} selected={selection.includes(n.id)} status={status[n.id]} />
         ))}
+        {box && (
+          <div
+            className="pointer-events-none absolute rounded border border-accent bg-accent/10"
+            style={{ left: Math.min(box.x1, box.x2), top: Math.min(box.y1, box.y2), width: Math.abs(box.x2 - box.x1), height: Math.abs(box.y2 - box.y1) }}
+          />
+        )}
       </div>
       {wireMenu && <WireMenu edge={wireMenu.edge} x={wireMenu.x * zoom + pan.x} y={wireMenu.y * zoom + pan.y} onClose={() => setWireMenu(null)} />}
       <ZoomControls onZoom={(f) => zoomBy(f)} onReset={resetZoom} onFit={fit} />
