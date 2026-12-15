@@ -1,13 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Braces, CircleHelp, Loader2 } from "lucide-react";
+import { BookOpen, Braces, CircleHelp, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
 import type { WorkflowSummary } from "@/shared/types";
 import { ImportDialog } from "./ImportDialog";
 import { WorkflowVarsDialog } from "./WorkflowVarsDialog";
+import { LibraryDialog } from "./LibraryDialog";
 import { downloadWorkflow } from "@/lib/workflow-file";
 import { ThemeMenu } from "./ThemeMenu";
 
@@ -24,6 +25,13 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
   const setName = useEditor((s) => s.setName);
   const [importing, setImporting] = useState(false);
   const [varsOpen, setVarsOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  // Pustaka juga bisa dibuka dari panel kanan (openLibrary)
+  useEffect(() => {
+    const open = () => setLibraryOpen(true);
+    window.addEventListener("qa-open-library", open);
+    return () => window.removeEventListener("qa-open-library", open);
+  }, []);
   const setVarsConfig = useEditor((s) => s.setVarsConfig);
   const log = useEditor((s) => s.log);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -83,6 +91,10 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
         <Braces className="size-4" />
         Variabel{workflow.vars?.length ? ` (${workflow.vars.length})` : ""}
       </Button>
+      <Button variant="onAccent" onClick={() => setLibraryOpen(true)} title="Pustaka nilai: penjelasan semua variabel, pembuat nilai, dan format">
+        <BookOpen className="size-4" />
+        Pustaka
+      </Button>
       <ThemeMenu />
       {(workflow.profiles?.length ?? 0) > 0 && (
         <select
@@ -106,6 +118,7 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
       )}
       <ImportDialog open={importing} onClose={() => setImporting(false)} flush={flush} />
       {varsOpen && <WorkflowVarsDialog open onClose={() => setVarsOpen(false)} />}
+      <LibraryDialog open={libraryOpen} onClose={() => setLibraryOpen(false)} />
     </header>
   );
 }

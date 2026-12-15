@@ -324,7 +324,7 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
       }
       if (fmts[ci].length && !isPlaceholder(v)) v = applyFormat(v, fmts[ci]);
       } catch (e) {
-        throw new Error(`Kolom "${c.name}" baris ${r + 1}: ${e.message}`);
+        throw new Error(`Kolom "${c.name}" baris ${r + 1}: ${e.message}${columnHint(e.message, cols, ci)}`);
       }
       // tanggal/objek dari variabel ditulis sebagai teks; angka dibiarkan angka (penting untuk XLSX)
       if (v !== null && typeof v === 'object') v = toText(v);
@@ -342,4 +342,19 @@ export function generateData(d, { limit, vars, counts, placeholders = false } = 
   }
   const used = [...names].map((name) => ({ name, count: lengthOf(name) }));
   return { headers: cols.map((c) => c.name), rows, seed, badRows, sources: used, notes };
+}
+
+/**
+ * Petunjuk kalau {{nama}} yang tidak ditemukan sebenarnya nama kolom: kolomnya ada di bawah,
+ * atau penulisannya beda huruf besar/kecil atau spasi.
+ */
+function columnHint(message, cols, ci) {
+  const name = message.match(/\{\{([^{}|]+?)\}\} belum ada/)?.[1]?.trim();
+  if (!name) return '';
+  const norm = (x) => String(x).toLowerCase().replace(/\s+/g, ' ').trim();
+  if (cols.slice(ci + 1).some((c) => c.name === name)) {
+    return `. Kolom "${name}" ada di bawah kolom ini; kolom hanya bisa merujuk kolom di atasnya, jadi pindahkan "${name}" ke atas`;
+  }
+  const similar = cols.slice(0, ci).find((c) => norm(c.name) === norm(name));
+  return similar ? `. Maksud Anda {{${similar.name}}}? Nama kolom harus ditulis sama persis` : '';
 }
