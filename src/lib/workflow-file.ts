@@ -20,6 +20,7 @@ export function workflowFileText(wf: Workflow) {
   const nodes = wf.nodes.map((n) => {
     const data: Record<string, unknown> = { ...n.data };
     for (const k of SECRET_FIELDS) if (k in data) data[k] = "";
+    delete data._copyFrom; // penanda copy-paste, hanya berguna di aplikasi ini
     return { ...n, data };
   });
   // variabel rahasia ikut (namanya), tapi nilainya dikosongkan
@@ -79,7 +80,12 @@ export function parseWorkflowFile(text: string): WorkflowFile {
   const profiles = Array.isArray(o.profiles) ? o.profiles.filter((x): x is string => typeof x === "string") : [];
   return {
     name: typeof o.name === "string" && o.name.trim() ? o.name : "Workflow impor",
-    nodes: o.nodes,
+    // penanda copy-paste dari file tidak dipercaya: bisa menunjuk password kartu di workflow lain
+    nodes: o.nodes.map((n) => {
+      const { _copyFrom, ...data } = (n.data ?? {}) as unknown as Record<string, unknown>;
+      void _copyFrom;
+      return { ...n, data } as unknown as WorkflowNode;
+    }),
     edges,
     vars,
     profiles,
