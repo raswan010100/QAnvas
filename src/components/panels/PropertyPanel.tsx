@@ -11,6 +11,7 @@ import { useLayout } from "@/stores/layout";
 import { problems } from "@/shared/validate";
 import type { NodeType } from "@/shared/types";
 import { CardHelp } from "./CardHelp";
+import { PanelSearch } from "./PanelSearch";
 import { VariableHint } from "./VariableHint";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -29,6 +30,7 @@ export function PropertyPanel() {
   const selection = useEditor((s) => s.selection);
   const workflow = useEditor((s) => s.workflow);
   const lastField = useRef<Field | null>(null);
+  const content = useRef<HTMLDivElement>(null);
   const open = useLayout((s) => s.rightOpen);
   const toggle = useLayout((s) => s.toggle);
 
@@ -117,32 +119,37 @@ export function PropertyPanel() {
     <aside
       className={PANEL}
       onFocus={(e) => {
+        // kotak pencarian bukan tempat menyisipkan {{variabel}}
+        if ((e.target as HTMLElement).closest("[data-panel-search]")) return;
         if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && /^(text|url|search|)$/.test(e.target.type))) {
           lastField.current = e.target;
         }
       }}
     >
       {header(def.title)}
-      <CardHelp key={`help-${node.type}`} type={node.type} />
-      <Form key={node.id} nodeId={node.id} workflowId={workflowId} data={node.data} update={(fn) => updateNode(node.id, fn)} />
-      {issues.length > 0 && (
-        <ul className="mt-3.5 space-y-0.5 text-[12.5px] text-danger">
-          {issues.map((p) => <li key={p}>{p}</li>)}
-        </ul>
-      )}
-      {node.type !== "start" && <VariableHint getField={() => lastField.current} />}
-      {node.type === "start" && (
-        <Button className="mt-4 w-full" onClick={() => selectFlow(node.id)} title="Pilih kartu Start ini dan semua kartu di bawahnya (juga: klik dua kali kartu Start)">
-          <ListTree className="size-4" />
-          Pilih alur ({flowOf(workflow, node.id).length} kartu)
-        </Button>
-      )}
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button onClick={duplicateSelection} title="Buat salinan kartu ini (Ctrl/⌘ + D). Untuk menempel di workflow lain: Ctrl/⌘ + C, lalu Ctrl/⌘ + V.">
-          <Copy className="size-4" />
-          Duplikat
-        </Button>
-        <Button variant="danger" onClick={() => removeNode(node.id)}>Hapus kartu</Button>
+      <PanelSearch key={`search-${node.id}`} target={content} />
+      <div ref={content}>
+        <CardHelp key={`help-${node.type}`} type={node.type} />
+        <Form key={node.id} nodeId={node.id} workflowId={workflowId} data={node.data} update={(fn) => updateNode(node.id, fn)} />
+        {issues.length > 0 && (
+          <ul className="mt-3.5 space-y-0.5 text-[12.5px] text-danger">
+            {issues.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        )}
+        {node.type !== "start" && <VariableHint getField={() => lastField.current} />}
+        {node.type === "start" && (
+          <Button className="mt-4 w-full" onClick={() => selectFlow(node.id)} title="Pilih kartu Start ini dan semua kartu di bawahnya (juga: klik dua kali kartu Start)">
+            <ListTree className="size-4" />
+            Pilih alur ({flowOf(workflow, node.id).length} kartu)
+          </Button>
+        )}
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button onClick={duplicateSelection} title="Buat salinan kartu ini (Ctrl/⌘ + D). Untuk menempel di workflow lain: Ctrl/⌘ + C, lalu Ctrl/⌘ + V.">
+            <Copy className="size-4" />
+            Duplikat
+          </Button>
+          <Button variant="danger" onClick={() => removeNode(node.id)}>Hapus kartu</Button>
+        </div>
       </div>
     </aside>
   );

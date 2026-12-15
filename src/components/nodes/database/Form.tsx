@@ -9,7 +9,9 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { DestinationFields } from "../shared/DestinationFields";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { ConnectionTest } from "./ConnectionTest";
@@ -53,9 +55,9 @@ export function DatabaseForm({ data, update, nodeId, workflowId }: NodeFormProps
         {!data.readOnly && <Hint tone="danger">Hanya baca dimatikan: query bisa mengubah atau menghapus data. Pakai database uji, jangan database production.</Hint>}
       </Section>
 
-      <Section title="Query (dijalankan berurutan)">
+      <Section title="Query (dijalankan berurutan)" actions={<CollapseAll items={data.queries} onChange={queries.collapseAll} />}>
         {data.queries.map((q, i) => (
-          <ItemCard key={i} title={`Query ${i + 1}`} accent={databaseMeta.color} onMove={(dir) => queries.move(i, dir)} onRemove={() => queries.remove(i)}>
+          <ItemCard key={i} title={`Query ${i + 1}`} accent={databaseMeta.color} onMove={(dir) => queries.move(i, dir)} onRemove={() => queries.remove(i)} collapsed={isCollapsed(q)} onToggle={() => queries.toggle(i)} summary={summarize.query(q)}>
             <QueryItem q={q} index={i} readOnly={data.readOnly} edit={(patch) => queries.edit(i, patch)} />
           </ItemCard>
         ))}

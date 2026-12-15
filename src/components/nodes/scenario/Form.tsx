@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ItemCard } from "@/components/ui/item-card";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { scenarioMeta } from "./meta";
@@ -41,9 +43,9 @@ export function ScenarioForm({ data, update }: NodeFormProps<"scenario">) {
         />
       </Field>
       <Hint>Screenshot untuk langkah tertentu saja bisa dipilih di setiap langkah (“Screenshot setelah langkah ini”).</Hint>
-      <Section title="Langkah">
+      <Section title="Langkah" actions={<CollapseAll items={data.steps} onChange={steps.collapseAll} />}>
         {data.steps.map((s, i) => (
-          <ItemCard key={i} title={`#${i + 1}`} accent={scenarioMeta.color} onMove={(dir) => steps.move(i, dir)} onRemove={() => steps.remove(i)}>
+          <ItemCard key={i} title={`#${i + 1}`} accent={scenarioMeta.color} onMove={(dir) => steps.move(i, dir)} onRemove={() => steps.remove(i)} collapsed={isCollapsed(s)} onToggle={() => steps.toggle(i)} summary={summarize.step(s)}>
             <StepItem step={s} edit={(patch) => steps.edit(i, patch)} />
           </ItemCard>
         ))}

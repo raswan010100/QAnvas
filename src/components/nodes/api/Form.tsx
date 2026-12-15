@@ -8,7 +8,9 @@ import { ItemCard } from "@/components/ui/item-card";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Select } from "@/components/ui/select";
 import { KeyValueList } from "../shared/KeyValueList";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { apiMeta } from "./meta";
@@ -83,8 +85,9 @@ export function ApiForm({ data, update }: NodeFormProps<"api">) {
             <Checkbox checked={data.failOnHttpError !== false} onChange={(v) => set("failOnHttpError", v)}>Hentikan run kalau status 400 ke atas</Checkbox>
           </div>
         </Row>
+        <div className="mb-1.5 flex justify-end"><CollapseAll items={data.saves} onChange={saves.collapseAll} /></div>
         {data.saves.map((s, i) => (
-          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={apiMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)}>
+          <ItemCard key={i} title={`Simpan ${i + 1}`} accent={apiMeta.color} onMove={(dir) => saves.move(i, dir)} onRemove={() => saves.remove(i)} collapsed={isCollapsed(s)} onToggle={() => saves.toggle(i)} summary={summarize.apiSave(s)}>
             <ApiSaveItem s={s} edit={(patch) => saves.edit(i, patch)} />
           </ItemCard>
         ))}

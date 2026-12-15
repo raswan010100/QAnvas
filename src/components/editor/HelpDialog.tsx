@@ -29,6 +29,7 @@ const SHORTCUTS: [string, string][] = [
   ["Duplikat kartu", "pilih kartu, lalu Ctrl/⌘ + D atau tombol Duplikat di panel kanan"],
   ["Pindahkan beberapa kartu", "pilih kartunya, lalu geser salah satunya"],
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
+  ["Cari di kartu", "ketik di kotak cari di atas panel kanan; Enter / Shift + Enter untuk hasil berikutnya / sebelumnya, Esc untuk mengosongkan"],
   ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],
   ["Perkecil panel kiri / kanan", "tombol panel di pojok atas daftar kartu atau panel properti; klik lagi untuk membuka"],
   ["Mode terang / gelap", "tombol ikon matahari / bulan / monitor di toolbar"],

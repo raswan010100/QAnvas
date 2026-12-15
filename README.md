@@ -33,6 +33,10 @@ Perintah lain: `npm run lint` (ESLint) dan `npm run typecheck` (TypeScript).
 
 **Kanvas:** seret latar atau scroll untuk menggeser; Ctrl/⌘ + scroll (atau pinch di trackpad) untuk zoom di posisi kursor; tombol − / % / + dan **Paskan** di pojok kanan bawah; Ctrl/⌘ + `+`, `−`, `0` untuk zoom lewat keyboard (25%–200%). Daftar kartu (kiri) dan panel properti (kanan) bisa diperkecil lewat tombol panel di pojok atasnya; saat diperkecil, daftar kartu hanya menampilkan ikon (tetap bisa diseret), dan pilihannya diingat di browser.
 
+**Lipat item:** daftar di dalam kartu (kolom Generate File, query Database, nilai Baca File, kondisi Verify, langkah Skenario, variabel Set Variabel, simpan Hit API / Hit Job) bisa dilipat dengan tombol ▸ di kiri judul item. Item yang terlipat hanya menampilkan ringkasan satu baris, misalnya `noApp ← kolom Nomor Aplikasi`; klik ringkasannya untuk membuka lagi. Tombol **Lipat semua / Buka semua** ada di atas daftar yang berisi lebih dari satu item. Status lipat ikut tersimpan di workflow, jadi tetap terlipat saat kartu dibuka lagi, dan tidak memengaruhi run. Pencarian di panel kanan otomatis membuka item terlipat yang berisi hasilnya.
+
+**Cari di kartu:** kotak cari di atas panel kanan mencari di kartu yang sedang dibuka: label, petunjuk, dan isi kolom (nama variabel, query, URL, pilihan dropdown). Teks yang cocok diwarnai kuning, kolom isian yang cocok diberi garis tepi, dan hasil aktif berwarna oranye. Enter / Shift + Enter pindah ke hasil berikutnya / sebelumnya (bagian yang terlipat dibuka otomatis), Esc mengosongkan. Kotak cari kosong lagi setiap kali kartu lain dipilih.
+
 **Pilih banyak kartu:** Shift + klik kartu untuk menambah atau membuang dari pilihan, Shift + seret di area kosong untuk kotak pilihan, **klik dua kali kartu Start** (atau tombol **Pilih alur** di panel kanan) untuk memilih Start beserta semua kartu di bawahnya, dan Ctrl/⌘ + A untuk semua kartu. Esc membatalkan pilihan. Kartu terpilih bisa digeser bersama, dihapus dengan Delete, disalin, atau diduplikat; panel kanan menampilkan daftar kartu terpilih dengan tombol Salin, Duplikat, dan Hapus.
 
 **Salin kartu:** pilih kartu lalu Ctrl/⌘ + C, kemudian Ctrl/⌘ + V untuk menempel di posisi kursor, juga di workflow lain atau tab lain. Susunan kartu dan sambungan di antara kartu yang disalin ikut terbawa; sambungan ke kartu yang tidak dipilih tidak. Ctrl/⌘ + D (atau tombol **Duplikat**) membuat salinan tepat di sebelahnya untuk satu kartu, atau di bawah kelompok aslinya untuk beberapa kartu. Salinan satu kartu diberi nama “… (salinan)”; dalam salinan satu alur hanya kartu Start yang diberi nama “(salinan)”, kartu lain tetap bernama sama. Isian rahasia (password, token, passphrase) tidak pernah dikirim ke browser; server menyalinnya dari kartu asal saat salinan disimpan. Kalau kartu asal sudah dihapus sebelum ditempel, isian rahasia harus diisi ulang.
@@ -225,6 +229,16 @@ Membuat file **CSV**, **XLSX**, atau **PDF**. Hasilnya bisa langsung dikirim lew
 | Tanggal acak | dari, sampai, format | `21/02/2026` |
 | Pilih dari daftar | `Jakarta, Bandung, Surabaya` | `Bandung` |
 | Dari variabel | variabel daftar/tabel + kolom yang diambil | baris ke-1 data variabel, baris ke-2, … |
+
+**Ambil kolom dari file:** tombol di bawah daftar kolom. Pilih atau tarik contoh file (CSV, TSV, TXT berpemisah, atau XLSX; maksimal 20 MB), lalu kolom dibuatkan sesuai file itu. File tidak disimpan; hanya nama kolom dan contoh nilainya yang dibaca.
+
+- **Tebak dari contoh data** (bawaan) memilih jenis isi tiap kolom dari contoh nilainya: nomor 1, 2, 3 → *Urutan*; `APP0001`, `TRX-0101` → `APP{{urut:4}}`; nomor rekening/NIK berawalan nol atau panjang tetap → awalan + `{{acak:N}}`; angka → *Angka acak* dengan rentang dari file (koma desimal tetap koma); tanggal (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, MM/DD/YYYY, YYYYMMDD, DDMMYYYY) → *Tanggal acak* dengan rentang dan format dari file; sedikit nilai yang berulang (L/P, AKTIF/TUTUP) → *Pilih dari daftar*; email → email acak; kolom bernama nama/telepon/alamat/kota → data acak realistis; teks lain → `{{pilih:…}}` dari contoh nilainya.
+- **Nama kolom saja** membuat kolom *Teks / pola* kosong.
+- Centang kolom yang dipakai, pilih sheet untuk XLSX, dan atur apakah baris pertama berisi nama kolom.
+- *Ganti kolom yang sudah ada* (bawaan aktif) atau tambahkan di belakangnya.
+- *Samakan pengaturan file* (bawaan aktif): format CSV/XLSX, pemisah, nama file, sheet, baris judul, dan jumlah baris (maksimal 10.000) mengikuti file contoh.
+
+Tebakan bisa salah; jenis isi tiap kolom tetap bisa diubah setelah kolom dibuat.
 
 Nama kolom boleh sama (misal dua kolom `NAMA`). Semua kolom tetap ditulis ke file. Kalau kolom itu diambil berdasarkan nama, yang dipakai adalah kolom **terakhir**: di `{{NAMA}}` pada Teks / pola, di Baca File (*Ambil kolom*), dan di `{{tabel.NAMA}}`. Aturan yang sama berlaku untuk hasil query yang punya nama kolom kembar.
 

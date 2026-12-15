@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { ItemCard, ItemField } from "@/components/ui/item-card";
 import { FormatButton } from "@/components/format/FormatButton";
 import { PatternField } from "../generate/PatternField";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { setvarMeta } from "./meta";
@@ -27,9 +29,9 @@ export function SetvarForm({ data, update }: NodeFormProps<"setvar">) {
   return (
     <>
       <NameField data={data} update={update} />
-      <Section title="Variabel">
+      <Section title="Variabel" actions={<CollapseAll items={data.items} onChange={items.collapseAll} />}>
         {data.items.map((x, i) => (
-          <ItemCard key={i} title={`Variabel ${i + 1}`} accent={setvarMeta.color} onMove={(dir) => items.move(i, dir)} onRemove={() => items.remove(i)}>
+          <ItemCard key={i} title={`Variabel ${i + 1}`} accent={setvarMeta.color} onMove={(dir) => items.move(i, dir)} onRemove={() => items.remove(i)} collapsed={isCollapsed(x)} onToggle={() => items.toggle(i)} summary={summarize.setvar(x)}>
             <SetVarItemFields x={x} edit={(patch) => items.edit(i, patch)} />
           </ItemCard>
         ))}

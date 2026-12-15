@@ -74,7 +74,7 @@ export const CSV_DELIMITERS = {
   tab: "Tab",
 } as const;
 
-export const DATE_FORMATS = ["YYYY-MM-DD", "DD/MM/YYYY", "DD-MM-YYYY", "MM/DD/YYYY"];
+export const DATE_FORMATS = ["YYYY-MM-DD", "DD/MM/YYYY", "DD-MM-YYYY", "MM/DD/YYYY", "YYYYMMDD", "DDMMYYYY"];
 
 // ---------- Database ----------
 export const DB_TYPES = { mysql: "MySQL / MariaDB", postgres: "PostgreSQL", mssql: "SQL Server", sqlite: "SQLite" } as const;

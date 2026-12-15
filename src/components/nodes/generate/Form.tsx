@@ -8,12 +8,15 @@ import { ItemCard, ItemField } from "@/components/ui/item-card";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { DestinationFields } from "../shared/DestinationFields";
-import { listEditor } from "../shared/list";
+import { CollapseAll } from "../shared/CollapseAll";
+import { isCollapsed, listEditor } from "../shared/list";
+import { summarize } from "../shared/summaries";
 import { NameField } from "../shared/NameField";
 import type { NodeFormProps } from "../types";
 import { ColumnFields } from "./ColumnFields";
 import { DataPreview } from "./DataPreview";
 import { ColumnFormat } from "./ColumnFormat";
+import { ColumnsFromFile } from "./ColumnsFromFile";
 import { MapFromVariable } from "./MapFromVariable";
 import { generateMeta } from "./meta";
 import { useTableVars } from "./vars";
@@ -107,8 +110,9 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
               </Field>
             )}
             <Hint>Seed yang sama = data yang sama setiap run. Negatif % = persentase baris yang salah satu nilainya dirusak (kosong, teks sangat panjang, karakter aneh) untuk menguji validasi.</Hint>
+            <div className="mb-1.5 flex justify-end"><CollapseAll items={data.columns} onChange={cols.collapseAll} /></div>
             {data.columns.map((c, i) => (
-              <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)}>
+              <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)} collapsed={isCollapsed(c)} onToggle={() => cols.toggle(i)} summary={summarize.column(c)}>
                 <ItemField label="Nama kolom (judul di file)">
                   <Input className="font-semibold" value={c.name} placeholder="misal no_rekening" onChange={(e) => cols.edit(i, { name: e.target.value })} />
                 </ItemField>
@@ -122,6 +126,7 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => cols.add({ name: `kolom${data.columns.length + 1}`, kind: "pattern", value: "" })}>+ Kolom</Button>
               <MapFromVariable update={update} />
+              <ColumnsFromFile count={data.columns.length} update={update} />
             </div>
           </>
         )}
