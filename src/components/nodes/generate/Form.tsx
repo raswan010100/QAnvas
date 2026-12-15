@@ -112,7 +112,7 @@ export function GenerateForm({ data, update }: NodeFormProps<"generate">) {
             <Hint>Seed yang sama = data yang sama setiap run. Negatif % = persentase baris yang salah satu nilainya dirusak (kosong, teks sangat panjang, karakter aneh) untuk menguji validasi.</Hint>
             <div className="mb-1.5 flex justify-end"><CollapseAll items={data.columns} onChange={cols.collapseAll} /></div>
             {data.columns.map((c, i) => (
-              <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)} collapsed={isCollapsed(c)} onToggle={() => cols.toggle(i)} summary={summarize.column(c)}>
+              <ItemCard key={i} title={`Kolom ${i + 1}`} accent={generateMeta.color} onMove={(dir) => cols.move(i, dir)} onRemove={() => cols.remove(i)} collapsed={isCollapsed(c)} onToggle={() => cols.toggle(i)} drag={{ group: "columns", index: i, onMove: cols.moveTo }} summary={summarize.column(c)}>
                 <ItemField label="Nama kolom (judul di file)">
                   <Input className="font-semibold" value={c.name} placeholder="misal no_rekening" onChange={(e) => cols.edit(i, { name: e.target.value })} />
                 </ItemField>

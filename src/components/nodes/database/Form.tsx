@@ -57,7 +57,7 @@ export function DatabaseForm({ data, update, nodeId, workflowId }: NodeFormProps
 
       <Section title="Query (dijalankan berurutan)" actions={<CollapseAll items={data.queries} onChange={queries.collapseAll} />}>
         {data.queries.map((q, i) => (
-          <ItemCard key={i} title={`Query ${i + 1}`} accent={databaseMeta.color} onMove={(dir) => queries.move(i, dir)} onRemove={() => queries.remove(i)} collapsed={isCollapsed(q)} onToggle={() => queries.toggle(i)} summary={summarize.query(q)}>
+          <ItemCard key={i} title={`Query ${i + 1}`} accent={databaseMeta.color} onMove={(dir) => queries.move(i, dir)} onRemove={() => queries.remove(i)} collapsed={isCollapsed(q)} onToggle={() => queries.toggle(i)} drag={{ group: "queries", index: i, onMove: queries.moveTo }} summary={summarize.query(q)}>
             <QueryItem q={q} index={i} readOnly={data.readOnly} edit={(patch) => queries.edit(i, patch)} />
           </ItemCard>
         ))}

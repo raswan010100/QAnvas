@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -8,8 +8,9 @@ import { Button } from "./button";
  * Kartu kecil untuk item dalam daftar (langkah, kolom, query, kondisi, …)
  * dengan tombol lipat / naik / turun / hapus. Saat dilipat hanya judul dan ringkasan satu baris
  * yang terlihat; isinya tetap ada (tersembunyi) supaya pencarian di panel masih menemukannya.
+ * Dengan `drag`, item bisa diseret lewat pegangan ⋮⋮ lalu dilepas di atas / bawah item lain dalam daftar yang sama.
  */
-export function ItemCard({ title, accent, onMove, onRemove, collapsed = false, onToggle, summary, children }: {
+export function ItemCard({ title, accent, onMove, onRemove, collapsed = false, onToggle, summary, drag, children }: {
   title: React.ReactNode;
   accent: string;
   onMove: (dir: -1 | 1) => void;
@@ -19,9 +20,20 @@ export function ItemCard({ title, accent, onMove, onRemove, collapsed = false, o
   onToggle?: () => void;
   /** satu baris yang tampil saat dilipat, misalnya "noApp ← kolom Nomor Aplikasi" */
   summary?: React.ReactNode;
+  /** seret dan lepas: group = nama daftar (item hanya bisa dilepas di daftar yang sama), index = posisi item ini */
+  drag?: { group: string; index: number; onMove: (from: number, to: number) => void };
   children: React.ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  // posisi garis penanda saat item lain diseret di atas item ini
+  const [dropAt, setDropAt] = useState<"before" | "after" | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const mime = drag ? `application/x-qanvas-item-${drag.group.toLowerCase()}` : "";
+  const sameList = (e: React.DragEvent) => !!drag && e.dataTransfer.types.includes(mime);
+  const half = (e: React.DragEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientY < r.top + r.height / 2 ? "before" : "after";
+  };
   // pencarian di panel kanan minta item ini dibuka kalau hasilnya ada di dalam
   useEffect(() => {
     const el = root.current;
@@ -36,10 +48,59 @@ export function ItemCard({ title, accent, onMove, onRemove, collapsed = false, o
     <div
       ref={root}
       data-item-collapsed={collapsed || undefined}
-      className={cn("mb-2 rounded-xl border border-l-[3px] border-line bg-canvas p-2.5", !collapsed && "space-y-1.5")}
+      className={cn("relative mb-2 rounded-xl border border-l-[3px] border-line bg-canvas p-2.5", !collapsed && "space-y-1.5", dragging && "opacity-40")}
       style={{ borderLeftColor: accent }}
+      // hanya bisa diseret lewat pegangan: draggable dinyalakan saat pegangan ditekan
+      onDragStart={(e) => {
+        if (!drag || !root.current?.draggable) return;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData(mime, String(drag.index));
+        setDragging(true);
+      }}
+      onDragEnd={() => {
+        if (root.current) root.current.draggable = false;
+        setDragging(false);
+      }}
+      onDragOver={(e) => {
+        if (!sameList(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const at = half(e);
+        if (at !== dropAt) setDropAt(at);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt(null);
+      }}
+      onDrop={(e) => {
+        setDropAt(null);
+        if (!drag || !sameList(e)) return;
+        e.preventDefault();
+        const from = Number(e.dataTransfer.getData(mime));
+        let to = half(e) === "before" ? drag.index : drag.index + 1;
+        if (from < to) to -= 1; // item diangkat dulu, posisi di bawahnya bergeser satu
+        if (Number.isInteger(from) && from !== to) drag.onMove(from, to);
+      }}
     >
+      {dropAt && (
+        <span
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-accent", dropAt === "before" ? "-top-[5px]" : "-bottom-[5px]")}
+        />
+      )}
       <div className="flex items-center gap-1.5">
+        {drag && (
+          <span
+            role="button"
+            tabIndex={-1}
+            aria-label="Seret untuk memindahkan"
+            title="Seret untuk memindahkan"
+            className="-ml-1.5 grid h-6 w-4 flex-none cursor-grab place-items-center text-muted hover:text-ink active:cursor-grabbing"
+            onPointerDown={() => root.current && (root.current.draggable = true)}
+            onPointerUp={() => root.current && (root.current.draggable = false)}
+          >
+            <GripVertical className="size-4" />
+          </span>
+        )}
         {onToggle && (
           <button
             type="button"

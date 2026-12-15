@@ -35,7 +35,7 @@ export function ReadFileForm({ data, update }: NodeFormProps<"readfile">) {
       </Section>
       <Section title="Ambil nilai ke variabel" actions={<CollapseAll items={data.extracts} onChange={extracts.collapseAll} />}>
         {data.extracts.map((x, i) => (
-          <ItemCard key={i} title={`Nilai ${i + 1}`} accent={readfileMeta.color} onMove={(dir) => extracts.move(i, dir)} onRemove={() => extracts.remove(i)} collapsed={isCollapsed(x)} onToggle={() => extracts.toggle(i)} summary={summarize.extract(x)}>
+          <ItemCard key={i} title={`Nilai ${i + 1}`} accent={readfileMeta.color} onMove={(dir) => extracts.move(i, dir)} onRemove={() => extracts.remove(i)} collapsed={isCollapsed(x)} onToggle={() => extracts.toggle(i)} drag={{ group: "extracts", index: i, onMove: extracts.moveTo }} summary={summarize.extract(x)}>
             <ExtractItem x={x} edit={(patch) => extracts.edit(i, patch)} />
           </ItemCard>
         ))}

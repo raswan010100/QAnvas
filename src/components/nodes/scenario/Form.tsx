@@ -45,7 +45,7 @@ export function ScenarioForm({ data, update }: NodeFormProps<"scenario">) {
       <Hint>Screenshot untuk langkah tertentu saja bisa dipilih di setiap langkah (“Screenshot setelah langkah ini”).</Hint>
       <Section title="Langkah" actions={<CollapseAll items={data.steps} onChange={steps.collapseAll} />}>
         {data.steps.map((s, i) => (
-          <ItemCard key={i} title={`#${i + 1}`} accent={scenarioMeta.color} onMove={(dir) => steps.move(i, dir)} onRemove={() => steps.remove(i)} collapsed={isCollapsed(s)} onToggle={() => steps.toggle(i)} summary={summarize.step(s)}>
+          <ItemCard key={i} title={`#${i + 1}`} accent={scenarioMeta.color} onMove={(dir) => steps.move(i, dir)} onRemove={() => steps.remove(i)} collapsed={isCollapsed(s)} onToggle={() => steps.toggle(i)} drag={{ group: "steps", index: i, onMove: steps.moveTo }} summary={summarize.step(s)}>
             <StepItem step={s} edit={(patch) => steps.edit(i, patch)} />
           </ItemCard>
         ))}
