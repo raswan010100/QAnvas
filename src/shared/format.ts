@@ -104,6 +104,19 @@ function date(v: unknown, filter: string): Date {
 }
 
 /** Format tanggal: YYYY YY MMMM MMM MM M DDDD DDD DD D HH mm ss. */
+/**
+ * Geser tanggal sekian hari dan/atau bulan. Bulan dan tahun tidak "meluap": 31 Januari + 1 bulan = 28/29 Februari
+ * (bukan 3 Maret). Hasil YYYY-MM-DD, atau YYYY-MM-DD HH:mm:ss kalau nilainya punya jam (misal {{sekarang}}).
+ */
+function shiftDate(d: Date, by: { days?: number; months?: number }) {
+  const months = by.months ?? 0;
+  const target = new Date(d.getFullYear(), d.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  const out = new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), lastDay) + (by.days ?? 0), d.getHours(), d.getMinutes(), d.getSeconds());
+  const hasTime = d.getHours() || d.getMinutes() || d.getSeconds();
+  return dateText(out, hasTime ? "YYYY-MM-DD HH:mm:ss" : "YYYY-MM-DD");
+}
+
 export function dateText(d: Date, fmt: string) {
   const two = (n: number) => String(n).padStart(2, "0");
   const map: Record<string, string> = {
@@ -222,11 +235,14 @@ export const FORMAT_FILTERS: FilterDef[] = [
   // Tanggal & waktu
   { name: "tanggal", group: "date", label: "Format tanggal", desc: "YYYY YY · MMMM (Januari) MMM MM M · DDDD (Senin) DDD DD D · HH mm ss", arg: { kind: "text", label: "Format", placeholder: "DDMMYYYY" }, initial: "DDMMYYYY",
     example: ["2026-01-05", "tanggal:DD MMMM YYYY", "05 Januari 2026"], run: (v, a) => dateText(date(v, `tanggal:${a}`), String(a)) },
-  { name: "tambahhari", group: "date", label: "Geser hari", desc: "tambah N hari (negatif = mundur); hasil YYYY-MM-DD", arg: { kind: "number", label: "Jumlah hari", placeholder: "1" }, initial: "1",
-    example: ["2026-01-31", "tambahhari:1", "2026-02-01"], run: (v, a) => {
-      const d = date(v, "tambahhari");
-      return dateText(new Date(d.getFullYear(), d.getMonth(), d.getDate() + Math.trunc(Number(a)), d.getHours(), d.getMinutes(), d.getSeconds()), "YYYY-MM-DD");
-    } },
+  { name: "tambahhari", group: "date", label: "Geser hari", desc: "tambah N hari (negatif = mundur)", arg: { kind: "number", label: "Jumlah hari", placeholder: "1" }, initial: "1",
+    example: ["2026-01-31", "tambahhari:1", "2026-02-01"], run: (v, a) => shiftDate(date(v, "tambahhari"), { days: Math.trunc(Number(a)) }) },
+  { name: "tambahminggu", group: "date", label: "Geser minggu", desc: "tambah N minggu = N × 7 hari (negatif = mundur)", arg: { kind: "number", label: "Jumlah minggu", placeholder: "1" }, initial: "1",
+    example: ["2026-12-16", "tambahminggu:-2", "2026-12-02"], run: (v, a) => shiftDate(date(v, "tambahminggu"), { days: 7 * Math.trunc(Number(a)) }) },
+  { name: "tambahbulan", group: "date", label: "Geser bulan", desc: "tambah N bulan (negatif = mundur); tanggal 29–31 jadi akhir bulan kalau bulan tujuannya lebih pendek", arg: { kind: "number", label: "Jumlah bulan", placeholder: "1" }, initial: "1",
+    example: ["2026-01-31", "tambahbulan:1", "2026-02-28"], run: (v, a) => shiftDate(date(v, "tambahbulan"), { months: Math.trunc(Number(a)) }) },
+  { name: "tambahtahun", group: "date", label: "Geser tahun", desc: "tambah N tahun (negatif = mundur); 29 Februari jadi 28 Februari di tahun biasa", arg: { kind: "number", label: "Jumlah tahun", placeholder: "1" }, initial: "1",
+    example: ["2024-02-29", "tambahtahun:1", "2025-02-28"], run: (v, a) => shiftDate(date(v, "tambahtahun"), { months: 12 * Math.trunc(Number(a)) }) },
 
   // Kode
   { name: "base64", group: "code", label: "Base64", desc: "ubah teks ke Base64", example: ["qa:rahasia", "base64", "cWE6cmFoYXNpYQ=="], run: (v) => base64(text(v)) },
