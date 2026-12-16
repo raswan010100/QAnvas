@@ -163,6 +163,16 @@ Selalu tersedia tanpa dibuat (semua diambil saat run dimulai, jadi sama di semua
 | `{{workflow}}` | nama workflow | Uji saldo nasabah |
 | `{{profil}}` | profil lingkungan yang dipakai | UAT |
 
+Tanggal relatif dari hari ini dibuat dengan format geser, boleh digabung dan diikuti format tanggal (hasilnya YYYY-MM-DD, atau dengan jam kalau nilainya punya jam seperti `{{sekarang}}`):
+
+```
+{{hari_ini|tambahhari:-1}}                    kemarin
+{{hari_ini|tambahminggu:1}}                   seminggu lagi
+{{hari_ini|tambahbulan:-3|tanggal:DDMMYYYY}}  tiga bulan lalu, format 16092026
+{{hari_ini|tambahtahun:-17}}                  tanggal lahir untuk umur 17 tahun
+{{hari_ini|tambahtahun:1|tambahbulan:2}}      1 tahun 2 bulan lagi
+```
+
 Di Generate File, `{{tahun}}` sampai `{{detik}}` didahulukan dari kolom yang kebetulan bernama sama, misal `TRX{{tahun}}{{bulan}}{{hari}}{{jam}}{{menit}}{{detik}}{{urut:4}}`.
 
 Format dari pustaka format bisa ditulis langsung di dalam `{{ }}`, di kolom mana pun:
@@ -333,7 +343,10 @@ Daftar format (nama yang sama dipakai di jendela Format dan di dalam `{{ }}`; `[
 | Format | Arti | Contoh |
 |---|---|---|
 | `\|tanggal:DDMMYYYY` | YYYY YY · MMMM (Januari) MMM MM M · DDDD (Senin) DDD DD D · HH mm ss | `2026-01-05 \|tanggal:DD MMMM YYYY` → `05 Januari 2026` |
-| `\|tambahhari:1` | tambah N hari (negatif = mundur); hasil YYYY-MM-DD | `2026-01-31 \|tambahhari:1` → `2026-02-01` |
+| `\|tambahhari:1` | tambah N hari (negatif = mundur) | `2026-01-31 \|tambahhari:1` → `2026-02-01` |
+| `\|tambahminggu:1` | tambah N minggu = N × 7 hari (negatif = mundur) | `2026-12-16 \|tambahminggu:-2` → `2026-12-02` |
+| `\|tambahbulan:1` | tambah N bulan (negatif = mundur); tanggal 29–31 jadi akhir bulan kalau bulan tujuannya lebih pendek | `2026-01-31 \|tambahbulan:1` → `2026-02-28` |
+| `\|tambahtahun:1` | tambah N tahun (negatif = mundur); 29 Februari jadi 28 Februari di tahun biasa | `2024-02-29 \|tambahtahun:1` → `2025-02-28` |
 
 **Kode**
 

@@ -38,7 +38,13 @@ interface Entry {
 
 /** Contoh pemakaian variabel bawaan (hasilnya dihitung dari nilai hari ini). */
 const BUILTIN_USES: Record<string, { uses: string[]; notes?: string[] }> = {
-  hari_ini: { uses: ["|tanggal:DDMMYYYY", "|tanggal:DD MMMM YYYY", "|tambahhari:1", "|tambahhari:-1|tanggal:YYYYMMDD"], notes: ["|tambahhari:N menggeser tanggal N hari (negatif = mundur), cocok untuk tanggal kemarin atau besok."] },
+  hari_ini: {
+    uses: ["|tanggal:DDMMYYYY", "|tanggal:DD MMMM YYYY", "|tambahhari:-1", "|tambahminggu:1", "|tambahbulan:1", "|tambahbulan:-3|tanggal:YYYYMMDD", "|tambahtahun:-17"],
+    notes: [
+      "Geser tanggal: |tambahhari:N, |tambahminggu:N, |tambahbulan:N, |tambahtahun:N (negatif = mundur). Bisa digabung, misal |tambahtahun:1|tambahbulan:2.",
+      "Tanggal 29–31 yang digeser bulan/tahun jadi akhir bulan kalau bulan tujuannya lebih pendek: 31 Jan + 1 bulan = 28 Feb.",
+    ],
+  },
   sekarang: { uses: ["|tanggal:YYYYMMDDHHmmss", "|tanggal:DD/MM/YYYY HH:mm"] },
   tahun: { uses: ["|akhir:2"], notes: ["|akhir:2 mengambil dua digit terakhir tahun."] },
   bulan: { uses: [] },
