@@ -1,0 +1,14 @@
+// Status semua workflow terhadap versi resmi di repo.
+import { fail, handle, json } from "@/server/http";
+import { repoStatus } from "@/server/repo/sync";
+
+export const dynamic = "force-dynamic";
+
+export const GET = handle(async () => {
+  try {
+    return json(await repoStatus());
+  } catch (e) {
+    const err = e as Error & { status?: number };
+    return fail(err.message, err.status && err.status >= 400 ? err.status : 502);
+  }
+});

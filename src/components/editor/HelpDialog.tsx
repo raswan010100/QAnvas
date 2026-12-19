@@ -29,6 +29,7 @@ const SHORTCUTS: [string, string][] = [
   ["Duplikat kartu", "pilih kartu, lalu Ctrl/⌘ + D atau tombol Duplikat di panel kanan"],
   ["Pindahkan beberapa kartu", "pilih kartunya, lalu geser salah satunya"],
   ["Hapus kartu", "pilih kartu, lalu tekan Delete"],
+  ["Skenario bersama (GitLab / GitHub)", "tombol Repository di toolbar: lihat apakah workflow sama dengan versi resmi, Ambil versi terbaru, atau Ajukan perubahan (Merge Request / Pull Request untuk direview). Lihat perbedaan menandai kartu, sambungan, dan setiap nilai yang berubah; tab Pengajuan untuk mereview pengajuan orang lain. Password tidak pernah dikirim ke repo"],
   ["Pustaka nilai", "tombol Pustaka di toolbar: penjelasan semua variabel bawaan, pembuat nilai, format, dan variabel hasil run, dengan contoh dan tombol salin"],
   ["Cari di kartu", "ketik di kotak cari di atas panel kanan; Enter / Shift + Enter untuk hasil berikutnya / sebelumnya, Esc untuk mengosongkan"],
   ["Hapus sambungan", "klik garisnya, lalu pilih “Hapus garis” (atau tekan Delete)"],

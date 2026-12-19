@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Braces, CircleHelp, Loader2 } from "lucide-react";
+import { BookOpen, Braces, CircleHelp, GitBranch, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useEditor, type SaveState } from "@/stores/editor";
@@ -9,6 +9,7 @@ import type { WorkflowSummary } from "@/shared/types";
 import { ImportDialog } from "./ImportDialog";
 import { WorkflowVarsDialog } from "./WorkflowVarsDialog";
 import { LibraryDialog } from "./LibraryDialog";
+import { RepositoryDialog } from "./RepositoryDialog";
 import { downloadWorkflow } from "@/lib/workflow-file";
 import { ThemeMenu } from "./ThemeMenu";
 
@@ -32,6 +33,27 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
     window.addEventListener("qa-open-library", open);
     return () => window.removeEventListener("qa-open-library", open);
   }, []);
+  const [repoOpen, setRepoOpen] = useState(false);
+  // pesan dari panel Repository sebelum halaman dimuat ulang (setelah mengambil versi resmi)
+  useEffect(() => {
+    try {
+      const msg = sessionStorage.getItem("qa-repo-notice");
+      if (msg) {
+        sessionStorage.removeItem("qa-repo-notice");
+        useEditor.getState().log("ok", msg);
+      }
+    } catch {}
+  }, []);
+  // penanda versi skenario workflow ini (dari catatan lokal, tanpa menghubungi GitLab / GitHub)
+  const [repoBadge, setRepoBadge] = useState<{ configured: boolean; state: string; label: string } | null>(null);
+  useEffect(() => {
+    if (saveState === "saving" || repoOpen) return;
+    let alive = true;
+    api.repo.local(workflow.id).then((b) => alive && setRepoBadge(b)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [workflow.id, saveState, repoOpen]);
   const setVarsConfig = useEditor((s) => s.setVarsConfig);
   const log = useEditor((s) => s.log);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -95,6 +117,22 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
         <BookOpen className="size-4" />
         Pustaka
       </Button>
+      <Button
+        variant="onAccent"
+        onClick={() => setRepoOpen(true)}
+        title={repoBadge?.configured ? `Skenario bersama tim. Workflow ini: ${repoBadge.label}` : "Hubungkan ke GitLab / GitHub tim: satu sumber skenario yang disetujui bersama"}
+      >
+        <GitBranch className="size-4" />
+        Repository
+        {repoBadge?.configured && repoBadge.state !== "unlinked" && (
+          <span
+            data-repo-badge={repoBadge.state}
+            className={`rounded-full px-1.5 py-px text-[11px] font-semibold ${repoBadge.state === "official" ? "bg-white text-success" : "bg-warning text-ink"}`}
+          >
+            {repoBadge.state === "official" ? (repoBadge.label.match(/v\d+/)?.[0] ?? "resmi") : "draft"}
+          </span>
+        )}
+      </Button>
       <ThemeMenu />
       {(workflow.profiles?.length ?? 0) > 0 && (
         <select
@@ -119,6 +157,7 @@ export function Toolbar({ list, flush, onHelp }: { list: WorkflowSummary[]; flus
       <ImportDialog open={importing} onClose={() => setImporting(false)} flush={flush} />
       {varsOpen && <WorkflowVarsDialog open onClose={() => setVarsOpen(false)} />}
       <LibraryDialog open={libraryOpen} onClose={() => setLibraryOpen(false)} />
+      {repoOpen && <RepositoryDialog open onClose={() => setRepoOpen(false)} flush={flush} />}
     </header>
   );
 }

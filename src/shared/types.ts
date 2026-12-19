@@ -316,8 +316,57 @@ export interface Workflow {
   profile?: string;
   /** versi sintaks isian (2 = semua {{ }}); workflow lama dikonversi saat dibuka */
   syntax?: number;
+  /** keterkaitan dengan repo bersama (GitLab); diatur server lewat panel Repository */
+  repo?: RepoLink;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** Versi resmi sebuah skenario di repo bersama. */
+export interface RepoVersion {
+  blob: string;
+  /** nomor versi = jumlah perubahan file di branch resmi */
+  number: number;
+  commit: string;
+  shortCommit: string;
+  date: string;
+  author: string;
+  approvedBy: string[];
+  mergedBy: string | null;
+  mergeRequest: number | null;
+}
+
+export interface RepoLink {
+  path: string;
+  /** blob versi resmi terakhir yang diambil / disetujui (dasar perubahan lokal) */
+  blob: string;
+  version: RepoVersion | null;
+  mr: { iid: number; url: string; branch: string; state: string; blob: string; mergedBy?: string | null; ref?: string; term?: string } | null;
+}
+
+export type RepoState = "official" | "behind" | "changed" | "diverged" | "review" | "new" | "conflict-name" | "remote-only";
+
+export interface RepoItem {
+  id: string | null;
+  name: string;
+  path: string;
+  state: RepoState;
+  version: RepoVersion | null;
+  versionLabel: string;
+  mr: RepoLink["mr"];
+  mrHasNewChanges?: boolean;
+  mrClosed?: boolean;
+}
+
+export interface RepoSettings {
+  provider: "gitlab" | "github";
+  url: string;
+  project: string;
+  branch: string;
+  folder: string;
+  /** selalu "********" atau kosong di browser */
+  token: string;
+  configured: boolean;
 }
 
 export interface WorkflowSummary {
