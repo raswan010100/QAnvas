@@ -60,7 +60,8 @@ src/
 │       ├── runs/[id]/events/           stream log (Server-Sent Events)
 │       ├── uploads/                    file dari kartu Upload
 │       ├── generate/preview/           pratinjau data Generate File
-│       └── db/test/                    tes koneksi Database
+│       ├── db/test/                    tes koneksi Database
+│       └── repo/                       repo bersama GitLab / GitHub: config, test, status, local, diff, pull, submit, proposals
 ├── components/
 │   ├── ui/                           ← komponen dasar: Button, Input, Select, Field, Segmented, ItemCard, Dialog, …
 │   ├── editor/                       ← EditorApp (tata letak), Toolbar, dialog Import
@@ -79,10 +80,12 @@ src/
 │   ├── types.ts                        tipe workflow & data tiap kartu
 │   ├── constants.ts                    label & pilihan semua kartu
 │   ├── validate.ts                     aturan validasi (satu sumber: tanda ⚠ di UI + cek sebelum run)
-│   └── sql.ts                          deteksi query "hanya baca"
+│   ├── sql.ts                          deteksi query "hanya baca"
+│   └── repo-content.ts                 isi file skenario di repo (tanpa rahasia) + daftar perubahan
 └── server/                           ← hanya berjalan di server
     ├── store.js                        simpan workflow (file JSON di data/)
     ├── http.ts                         bantuan route handler
+    ├── repo/                           gitlab.js, github.js (antarmuka sama), sync.js (status, ambil, ajukan)
     └── engine/                         mesin run
         ├── runner.js                   urutkan kartu, eksekusi, kirim event
         ├── vars.js                     variabel {{...}}, pembaca angka
@@ -92,6 +95,7 @@ src/
 
 data/                                 ← dibuat otomatis, sudah di .gitignore
 ├── workflows/<id>.json
+├── repo.json                           pengaturan + token GitLab / GitHub (panel Repository)
 ├── uploads/
 └── runs/<runId>/                       run.json + screenshot + file hasil
 ```
@@ -506,6 +510,82 @@ Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (
 - HTML adalah satu file mandiri (gambar dan gaya ada di dalamnya), jadi bisa langsung dibagikan. PDF berukuran A4 dengan nomor halaman.
 - Kartu yang tidak sempat dijalankan karena run berhenti ditandai *Tidak dijalankan*.
 
+## Repository: skenario bersama di GitLab atau GitHub
+
+Supaya seluruh tim memakai skenario yang sama, QAnvas bisa dihubungkan ke satu project **GitLab** (self-hosted atau gitlab.com) atau repo **GitHub** (github.com atau GitHub Enterprise) sebagai **satu sumber kebenaran**:
+
+- **Branch resmi** (bawaan `main`) berisi skenario yang sudah disetujui, satu file per workflow di folder `workflows/` (misal `workflows/transfer-skn.qanvas.json`).
+- Perubahan tidak langsung masuk ke versi resmi. Tombol **Ajukan perubahan** membuat branch baru dan **Merge Request** (GitLab) / **Pull Request** (GitHub) yang deskripsinya berisi daftar perubahan dalam bahasa biasa. Skenario baru jadi resmi setelah rekan lain menyetujui dan menggabungkannya di GitLab / GitHub (maker–checker).
+- Riwayat, siapa mengubah apa, dan siapa yang menyetujui tercatat di GitLab / GitHub.
+- **Password, token, passphrase, dan nilai variabel rahasia tidak pernah dikirim ke repo**. Saat mengambil versi resmi, rahasia yang sudah ada di laptop Anda tetap dipakai. Pilihan profil lingkungan juga tetap pribadi.
+
+Tim QA tidak perlu paham Git. Semua lewat tombol **Repository** di toolbar:
+
+| Status | Artinya | Tombol |
+|---|---|---|
+| Sama dengan versi resmi | isinya persis versi yang disetujui | — |
+| Ada versi resmi lebih baru | orang lain sudah mengubahnya dan disetujui | **Ambil versi terbaru** |
+| Perubahan belum diajukan | Anda mengubahnya | **Ajukan perubahan**, Lihat perbedaan |
+| Menunggu review | Merge Request Anda belum digabung | Buka MR; **Kirim perubahan terbaru** kalau Anda mengubah lagi |
+| Versi resmi juga berubah | Anda dan orang lain sama-sama mengubah | **Ambil versi terbaru**, perubahan Anda disimpan sebagai salinan “(draft saya)” |
+| Belum di repo / Hanya di repo | workflow baru di laptop / skenario resmi yang belum Anda punya | **Ajukan ke repo** / **Ambil** |
+
+### Melihat perbedaan
+
+**Lihat perbedaan** membuka kanvas kecil yang membandingkan dua versi skenario:
+
+- Kartu **baru** bergaris hijau, **dihapus** merah putus-putus (dicoret), **diubah** kuning dengan jumlah nilai yang berubah, **digeser** biru dengan bayangan posisi lamanya.
+- Sambungan baru hijau tebal, sambungan yang dihapus merah putus-putus.
+- Di bawahnya setiap nilai yang berbeda (XPath, URL, query, kolom, kondisi, header, variabel workflow, …) dalam tabel *sebelum → sesudah*. Bagian teks yang berbeda disorot, misal hanya `text()='Masuk'` → `@data-testid='btn-login'` di dalam XPath.
+- Langkah atau kolom yang disisipkan di tengah terbaca *ditambah* (langkah sesudahnya tidak ikut dianggap berubah), dan item yang hanya dipindah urutannya terbaca *urutan 1 → 2*.
+- Klik kartu untuk melihat perubahan kartu itu saja; seret untuk menggeser, roda mouse untuk zoom.
+- Di tab **Skenario** (perubahan di laptop ini), setiap perubahan punya tombol **Kembalikan** ke isi versi resmi, tanpa perlu menyunting manual:
+  - **Kembalikan semua posisi** / **Kembalikan posisi**: kartu kembali persis ke koordinat versi resmi.
+  - **Kembalikan** di satu baris nilai (XPath, URL, kolom, …), **Buang** / **Pulihkan** untuk langkah atau kolom yang ditambah / dihapus (termasuk urutan yang dipindah).
+  - **Kembalikan kartu**, **Buang kartu** (kartu baru), **Pulihkan kartu** (kartu yang terhapus, beserta sambungannya), serta sambungan dan variabel workflow.
+  - Password dan nilai variabel rahasia di laptop tetap dipakai. **Batalkan** membatalkan Kembalikan terakhir.
+
+Bisa dipakai di dua tempat:
+
+- Tab **Skenario**: versi resmi dibandingkan dengan workflow di laptop ini.
+- Tab **Pengajuan**: semua Merge Request terbuka ke branch resmi (dari siapa pun) yang mengubah skenario. Reviewer bisa membandingkan versi yang diajukan dengan versi resmi kartu per kartu, lalu menyetujuinya di GitLab.
+
+Penanda di tombol Repository (misal `v12` atau `draft`) menunjukkan versi workflow yang sedang dibuka. Setiap run mencatat versi skenario di log dan di **Generate Report**, misal *Resmi v12 · disetujui Andi · 18/12/2026 · commit 1a2b3c4d*. Nomor versi = jumlah perubahan file itu di branch resmi.
+
+### Menyiapkan di GitLab kantor (sekali, oleh lead QA)
+
+1. Buat project, misal `qa/qanvas-skenario`, dengan branch `main`.
+2. **Settings → Repository → Protected branches**: `main` → *Allowed to push and merge*: *No one* untuk push, *Maintainers* untuk merge. Dengan begitu perubahan hanya bisa masuk lewat Merge Request.
+3. Opsional (GitLab Premium): **Settings → Merge requests → Approvals**, minimal 1 approval dan pengaju tidak boleh menyetujui sendiri.
+4. Anggota tim minimal role *Developer* (untuk membuat branch dan Merge Request).
+
+### Menyiapkan di GitHub (sekali, oleh lead QA)
+
+1. Buat repo, misal `bank-qa/qanvas-skenario`, dengan branch `main`.
+2. **Settings → Branches → Add branch protection rule** (atau *Rulesets*) untuk `main`: centang *Require a pull request before merging* dan *Require approvals* (minimal 1). Dengan begitu perubahan hanya bisa masuk lewat Pull Request yang disetujui orang lain.
+3. **Settings → General → Automatically delete head branches**, supaya branch pengajuan terhapus setelah digabung.
+4. Anggota tim minimal role *Write*.
+
+Nama yang tampil di label versi (misal *disetujui Andi Wijaya*) diambil dari nama di profil GitHub; kalau kosong, dipakai username.
+
+### Menghubungkan QAnvas (setiap anggota tim)
+
+1. Buat Personal Access Token milik sendiri:
+   - **GitLab**: *Preferences → Access Tokens*, scope `api`.
+   - **GitHub**: *Settings → Developer settings → Personal access tokens*. Token *fine-grained*: pilih repo skenario, izin **Contents** dan **Pull requests** = *Read and write*. Atau token *classic* dengan scope `repo`.
+2. Di QAnvas: **Repository → Pengaturan**, pilih penyedia (GitLab / GitHub), isi alamat (`https://gitlab.kantor.co.id`, `https://github.com`, atau alamat GitHub Enterprise), project / repo (`grup/nama-project` atau `owner/nama-repo`), branch resmi, folder, dan token → **Tes koneksi** → **Simpan**.
+3. Token disimpan di `data/repo.json` di laptop itu saja (izin file 0600) dan tidak pernah dikirim ke browser.
+
+Kalau GitLab / GitHub Enterprise kantor memakai sertifikat internal (galat *sertifikat tidak dipercaya*), jalankan QAnvas dengan sertifikat CA kantor:
+
+```bash
+NODE_EXTRA_CA_CERTS=/path/ke/ca-kantor.pem npm run dev
+```
+
+Kalau pengaturan dipindah ke repo lain (misal dari GitLab ke GitHub), keterkaitan workflow ke repo lama diabaikan: workflow terlihat *Belum di repo* dan bisa diajukan ulang.
+
+Kalau tim sudah punya file Export lama, cukup Import di salah satu laptop lalu **Ajukan ke repo**; anggota lain mengambilnya dari daftar *Hanya di repo*.
+
 ## Keamanan
 
 - Password, token (Hit API), dan passphrase (Hit Job) diisi langsung di kartu dan disimpan apa adanya di `data/workflows/*.json`. Folder `data/` sudah masuk `.gitignore`; jangan dibagikan atau di-commit.
@@ -513,6 +593,7 @@ Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (
 - **Export** mengunduh workflow sebagai file `.json` (nama file dari nama workflow) tanpa password, token, atau passphrase. **Import** membaca file `.json` (pilih atau seret ke jendela), menampilkan ringkasan isinya, lalu bisa dibuat sebagai **workflow baru** atau **mengganti isi** workflow yang sedang dibuka. Header yang Anda isi sendiri (misal `Authorization`) tetap ikut, jadi untuk token lebih aman memakai pilihan Autentikasi.
 - Variabel workflow yang dicentang **Rahasia** diperlakukan sama: tidak dikirim ke browser, tidak ikut Export, dan disamarkan di log.
 - Teks pada langkah **Isi teks** (misalnya password login aplikasi yang diuji) disimpan apa adanya di file workflow.
+- File skenario di repo bersama (panel Repository) dibuat tanpa password, token, passphrase, dan nilai variabel rahasia. Token GitLab / GitHub disimpan di `data/repo.json`, tidak dikirim ke browser.
 - Aplikasi ini **belum punya login**. Jalankan hanya di komputer sendiri atau jaringan internal. Jangan dibuka ke internet sebelum ditambah autentikasi.
 
 
@@ -530,3 +611,12 @@ Membuat report hasil run sebagai **HTML** dan/atau **PDF** di folder hasil run (
 | POST | `/api/generate/preview` | pratinjau data Generate File |
 | POST | `/api/db/test` | tes koneksi Database |
 | GET | `/runs/:runId/:file` | file hasil run |
+| GET / PUT | `/api/repo/config` | pengaturan repo GitLab / GitHub (token tampil `********`) |
+| POST | `/api/repo/test` | tes koneksi GitLab / GitHub |
+| GET | `/api/repo/status` | status semua workflow terhadap versi resmi |
+| GET | `/api/repo/local?id=` | versi skenario workflow (tanpa menghubungi GitLab / GitHub) |
+| GET | `/api/repo/diff?id=` | perbedaan dengan versi resmi, dalam bahasa biasa |
+| POST | `/api/repo/pull` | ambil versi resmi (`{ id }` atau `{ path }`, `force`, `keepCopy`) |
+| POST | `/api/repo/submit` | ajukan perubahan (branch + Merge Request) |
+| GET | `/api/repo/proposals` | Merge Request terbuka yang mengubah skenario |
+| GET | `/api/repo/proposal?iid=&path=` | isi skenario di Merge Request dan di versi resmi |

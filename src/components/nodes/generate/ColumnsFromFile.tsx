@@ -163,7 +163,7 @@ export function ColumnsFromFile({ count, update }: { count: number; update: Node
             )}
           </div>
 
-          <Field label="Isi kolom">
+          <Field label="Isi kolom" group>
             <Segmented value={guess} options={[["guess", "Tebak dari contoh data"], ["names", "Nama kolom saja"]]} onChange={setGuess} />
           </Field>
 

@@ -105,6 +105,7 @@ export function reportHtml({ title, run, images, opts }) {
     <h2>Ringkasan</h2>
     <dl class="kv">
       <dt>Workflow</dt><dd>${esc(run.workflowName)}</dd>
+      ${run.scenarioVersion ? `<dt>Versi skenario</dt><dd>${esc(run.scenarioVersion.label)}${run.scenarioVersion.path ? ` <span class="muted">(${esc(run.scenarioVersion.path)})</span>` : ''}</dd>` : ''}
       <dt>Mulai</dt><dd>${when(run.startedAt)}</dd>
       <dt>Selesai</dt><dd>${when(run.finishedAt)}</dd>
       <dt>Hasil</dt><dd>${passed ? 'Semua kartu berhasil' : `Gagal di: ${esc(failedNames.join(', ') || 'lihat detail')}`}</dd>

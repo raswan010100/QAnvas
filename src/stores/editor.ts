@@ -99,6 +99,8 @@ interface EditorState {
   connect: (from: string, to: string) => void;
   disconnect: (edge: Edge) => void;
   replaceGraph: (graph: Pick<Workflow, "name" | "nodes" | "edges"> & Partial<Pick<Workflow, "vars" | "profiles" | "profile">>) => void;
+  /** ubah seluruh workflow sekaligus (misal mengembalikan perubahan ke versi resmi); pilihan kartu dipertahankan kalau masih ada */
+  patchWorkflow: (fn: (wf: Workflow) => Workflow) => void;
   /** ubah variabel workflow / profil lingkungan */
   setVarsConfig: (patch: Partial<Pick<Workflow, "vars" | "profiles" | "profile">>) => void;
   /** pilih satu kartu saja (null = kosongkan pilihan) */
@@ -290,6 +292,12 @@ export const useEditor = create<EditorState>((set, get) => {
       change((wf) => ({ ...wf, ...graph }));
       choose([]);
       set({ status: {} });
+    },
+
+    patchWorkflow: (fn) => {
+      change(fn);
+      const ids = new Set(get().workflow.nodes.map((n) => n.id));
+      choose(get().selection.filter((id) => ids.has(id)));
     },
 
     setVarsConfig: (patch) => change((wf) => ({ ...wf, ...patch })),

@@ -129,8 +129,18 @@ export async function saveWorkflow(id, input) {
     syntax: CURRENT_SYNTAX,
     createdAt: prev?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    // keterkaitan dengan repo bersama hanya diatur server (panel Repository), tidak dari browser
+    ...(prev?.repo ? { repo: prev.repo } : {}),
   };
   await fs.writeFile(wfPath(id), JSON.stringify(wf, null, 2));
+  return wf;
+}
+
+/** Tulis workflow apa adanya (dipakai sinkronisasi repo; rahasia sudah berupa nilai asli, bukan MASK). */
+export async function writeWorkflowRaw(wf) {
+  await ready();
+  if (!isSafeId(wf.id)) throw new Error('id workflow tidak valid');
+  await fs.writeFile(wfPath(wf.id), JSON.stringify(wf, null, 2));
   return wf;
 }
 

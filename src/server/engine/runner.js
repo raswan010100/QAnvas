@@ -7,6 +7,7 @@ import { dirs, newId } from '../store.js';
 import { problems } from '@/shared/validate';
 import upload from './nodes/upload.js';
 import scenario from './nodes/scenario.js';
+import { runVersion } from '../repo/sync.js';
 import download from './nodes/download.js';
 import generate from './nodes/generate.js';
 import database from './nodes/database.js';
@@ -85,6 +86,14 @@ export function executionOrder(wf, startId) {
  * @param {any} wf
  * @param {{ startId?: string | null }} [opts] startId = kartu Start yang dipilih
  */
+function safeRunVersion(wf) {
+  try {
+    return runVersion(wf);
+  } catch {
+    return null;
+  }
+}
+
 export function startRun(wf, opts = {}) {
   const startId = opts.startId ?? null;
   const run = {
@@ -93,6 +102,8 @@ export function startRun(wf, opts = {}) {
     startId,
     workflowId: wf.id,
     workflowName: wf.name,
+    /** versi skenario dari repo bersama yang dipakai run ini (dicantumkan di log & report) */
+    scenarioVersion: safeRunVersion(wf),
     status: 'running',
     startedAt: new Date().toISOString(),
     finishedAt: null,
@@ -205,6 +216,7 @@ async function execute(run, wf) {
     order = executionOrder(wf, run.startId);
     const start = run.startId && wf.nodes.find((n) => n.id === run.startId);
     ctx.log('info', `Mulai "${wf.name}"${start ? ` dari "${start.data?.name || 'Start'}"` : ''} — ${order.length} kartu`);
+    if (run.scenarioVersion) ctx.log('info', `Skenario: ${run.scenarioVersion.label}`);
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
     for (const node of order) await runNode(node);
     if (ctx.softFailures.length) {
