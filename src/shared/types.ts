@@ -21,6 +21,39 @@ export type Destination = "run" | "folder";
 
 export interface StartData {
   name: string;
+  /** test case TestRail yang diwakili alur ini, misal "C4076, C4077" */
+  testrailCases?: string;
+  /** kirim hasil run ke TestRail otomatis (bawaan: ya, kalau ada case) */
+  testrailSend?: boolean;
+}
+
+/** Pengaturan TestRail per project (dari server; apiKey selalu "********" atau kosong). */
+export interface TestRailSettings extends SettingOrigin {
+  url: string;
+  user: string;
+  apiKey: string;
+  /** id project & suite di TestRail */
+  projectId: string;
+  suiteId: string;
+  /** new = buat Test Run baru setiap run; existing = kirim ke runId */
+  runMode: "new" | "existing";
+  runId: string;
+  /** awalan nama Test Run baru */
+  runName: string;
+  /** lampirkan report HTML/PDF & screenshot langkah gagal */
+  attach: boolean;
+  configured: boolean;
+  /** project QAnvas lain yang kredensialnya boleh dipinjam (tanpa API key) */
+  keySources?: { id: string; name: string; url: string }[];
+}
+
+/** Catatan pengiriman hasil sebuah run QAnvas ke TestRail. */
+export interface TestRailSent {
+  runId: number;
+  url: string;
+  sentAt: string;
+  cases: number[];
+  status: string;
 }
 
 export interface UploadData {
@@ -135,6 +168,8 @@ export type StepAction =
   | "download";
 export interface ScenarioStep {
   action: StepAction;
+  /** nama langkah pilihan pengguna, misal "Klik tombol login" (untuk header, log, screenshot) */
+  label?: string;
   xpath: string;
   value: string;
   prop?: string;
@@ -306,6 +341,12 @@ export interface Edge {
 
 export interface Workflow {
   id: string;
+  /** project tempat workflow ini berada (menentukan repo & folder report); kosong = Default */
+  project?: string;
+  /** folder di dalam project, misal "Login/Valid" ("" = langsung di project) */
+  folder?: string;
+  /** dibuka dari komputer: lokasi file-nya (perubahan langsung ditulis ke sana) */
+  disk?: { path: string; kind: "folder" | "file" };
   name: string;
   nodes: WorkflowNode[];
   edges: Edge[];
@@ -358,7 +399,7 @@ export interface RepoItem {
   mrClosed?: boolean;
 }
 
-export interface RepoSettings {
+export interface RepoSettings extends SettingOrigin {
   provider: "gitlab" | "github";
   url: string;
   project: string;
@@ -367,12 +408,61 @@ export interface RepoSettings {
   /** selalu "********" atau kosong di browser */
   token: string;
   configured: boolean;
+  /** tingkat lain (project / folder / file) yang tokennya boleh dipinjam (tanpa token-nya); hanya dari GET pengaturan */
+  tokenSources?: { id: string; name: string; provider: "gitlab" | "github"; url: string }[];
+}
+
+/** Project: kumpulan workflow dengan koneksi repo dan folder report sendiri. */
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  createdAt: string | null;
+  /** misal "TestRail · P3"; kosong kalau belum diatur */
+  testrail?: string;
+  /** jumlah workflow di project ini */
+  workflows: number;
+  /** misal "GitLab · qa/easycash"; kosong kalau repo belum diatur */
+  repo: string;
+  repoConfigured: boolean;
+  isDefault: boolean;
+  /** wadah file & folder di luar project (tidak tampil sebagai project; isinya di akar Explorer) */
+  loose?: boolean;
+  /** folder di komputer yang dibuka sebagai project ("Buka folder…"); kosong = project biasa */
+  disk?: string;
+  /** folder yang dibuat lewat Explorer (termasuk yang masih kosong) */
+  folders: string[];
+  /** folder report milik project */
+  reportDir?: string;
+  /** folder & file (id) yang mengatur sendiri, misal { "Login": ["repo", "report"] } */
+  customFolders?: Record<string, SettingKind[]>;
+  customFiles?: Record<string, SettingKind[]>;
+}
+
+/** Jenis pengaturan yang bisa diatur per project, folder, atau file. */
+export type SettingKind = "repo" | "testrail" | "report";
+
+/**
+ * Asal pengaturan yang berlaku di sebuah tingkat (project › folder › file):
+ * own = tingkat ini mengatur sendiri; owner = nama tingkat pemiliknya (misal folder “Login”);
+ * ownerScope = alamat tingkat pemilik untuk menyimpan perubahan.
+ */
+export interface SettingOrigin {
+  own?: boolean;
+  owner?: string;
+  ownerScope?: string;
+  ownerLevel?: "project" | "folder" | "file";
 }
 
 export interface WorkflowSummary {
   id: string;
   name: string;
   updatedAt?: string;
+  project?: string;
+  folder?: string;
+  /** dari komputer: "folder" = di folder yang dibuka, "file" = file yang dibuka sendiri */
+  disk?: "folder" | "file";
+  /** lokasi file di komputer (khusus dari disk) */
+  path?: string;
 }
 
 export type NodeStatus = "running" | "ok" | "failed";

@@ -327,6 +327,22 @@ function MiniCanvas({ diff, selected, onSelect }: { diff: ReturnType<typeof diff
     const cx = size.w / 2, cy = size.h / 2;
     setView({ zoom: z, x: cx - (cx - v.x) * (z / v.zoom), y: cy - (cy - v.y) * (z / v.zoom) });
   };
+  // wheel/pinch zoom kanvas, sekaligus cegah browser men-zoom seluruh halaman.
+  // React memasang onWheel sebagai passive (preventDefault diabaikan), jadi listener dipasang manual non-passive.
+  const zoomRef = useRef(zoomBy);
+  useEffect(() => {
+    zoomRef.current = zoomBy;
+  });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomRef.current(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const byId = new Map(diff.nodes.map((n) => [n.id, n]));
   const edgePos = (id: string, side: "from" | "to", removed: boolean) => {
@@ -339,7 +355,7 @@ function MiniCanvas({ diff, selected, onSelect }: { diff: ReturnType<typeof diff
   return (
     <div
       ref={box}
-      className="relative h-[min(320px,38vh)] min-h-48 flex-none cursor-grab overflow-hidden rounded-lg border border-line bg-canvas bg-[radial-gradient(circle,var(--color-line)_1px,transparent_1px)] [background-size:16px_16px] active:cursor-grabbing"
+      className="relative h-[min(320px,38vh)] min-h-48 flex-none cursor-grab touch-none overflow-hidden rounded-lg border border-line bg-canvas bg-[radial-gradient(circle,var(--color-line)_1px,transparent_1px)] [background-size:16px_16px] active:cursor-grabbing"
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest("button")) return;
         drag.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y };
@@ -350,7 +366,6 @@ function MiniCanvas({ diff, selected, onSelect }: { diff: ReturnType<typeof diff
         if (d) setView({ zoom: v.zoom, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y });
       }}
       onPointerUp={() => (drag.current = null)}
-      onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1)}
       aria-label="Kanvas perbedaan"
     >
       <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${v.x}px, ${v.y}px) scale(${v.zoom})` }}>

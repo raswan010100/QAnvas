@@ -12,6 +12,9 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args);
     } catch (e) {
+      // galat yang sudah membawa status (misal 404 project tidak ditemukan) diteruskan apa adanya
+      const status = (e as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) return fail(e instanceof Error ? e.message : String(e), status);
       console.error(e);
       return fail(e instanceof Error ? e.message : String(e), 500);
     }

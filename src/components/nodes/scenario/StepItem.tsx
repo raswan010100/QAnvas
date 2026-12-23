@@ -15,6 +15,9 @@ export function StepItem({ step, edit }: { step: ScenarioStep; edit: (patch: Par
   const a = step.action;
   return (
     <>
+      <ItemField label="Nama langkah (opsional)">
+        <Input value={step.label ?? ""} placeholder="misal Klik tombol login" onChange={(e) => edit({ label: e.target.value })} />
+      </ItemField>
       <ItemField label="Aksi">
         <Select value={a} options={ACTIONS} onValueChange={(v) => edit({ action: v as StepAction })} />
       </ItemField>

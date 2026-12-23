@@ -1,8 +1,8 @@
 "use client";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEditor } from "@/stores/editor";
-import { PANEL_WIDTH, useLayout } from "@/stores/layout";
+import { useLayout } from "@/stores/layout";
+import { changeLeft } from "./left-panel";
 
 /** Tombol untuk memperkecil / membuka panel kiri atau kanan. Disembunyikan di layar sempit (tata letak satu kolom). */
 export function PanelToggle({ side, className }: { side: "left" | "right"; className?: string }) {
@@ -16,13 +16,8 @@ export function PanelToggle({ side, className }: { side: "left" | "right"; class
     <button
       type="button"
       onClick={() => {
-        toggle(side);
-        // kanvas melebar/menyempit dari sisi kiri: geser pandangan supaya kartu tetap di tempatnya di layar
-        if (side === "left") {
-          const delta = PANEL_WIDTH.left[0] - PANEL_WIDTH.left[1];
-          const { pan, setPan } = useEditor.getState();
-          setPan({ x: pan.x + (open ? delta : -delta), y: pan.y });
-        }
+        if (side === "left") changeLeft(useLayout.getState().leftView, !open);
+        else toggle(side);
       }}
       title={label}
       aria-label={label}

@@ -62,7 +62,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   function onPointerDown(e: React.PointerEvent) {
     const target = e.target as HTMLElement;
     // tombol ▶ di kartu Start: biarkan jadi klik biasa, jangan mulai geser kartu
-    if (target.closest("[data-run]")) return;
+    if (target.closest("[data-run],[data-stop]")) return;
     const nodeEl = target.closest<HTMLElement>("[data-node]");
     const id = nodeEl?.dataset.node;
     setWireMenu(null);
@@ -155,7 +155,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   function onDoubleClick(e: React.MouseEvent) {
     // target event bisa kanvas (pointer ditangkap kanvas saat ditekan), jadi cari kartu di posisi kursor
     const hit = document.elementFromPoint(e.clientX, e.clientY);
-    if (hit?.closest("[data-run]")) return;
+    if (hit?.closest("[data-run],[data-stop]")) return;
     const id = hit?.closest<HTMLElement>("[data-node]")?.dataset.node;
     if (id && useEditor.getState().workflow.nodes.find((n) => n.id === id)?.type === "start") selectFlow(id);
   }

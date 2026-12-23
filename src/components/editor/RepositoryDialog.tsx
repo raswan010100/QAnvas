@@ -51,7 +51,20 @@ type View =
   | { kind: "submit"; item: RepoItem; changes: string[] }
   | { kind: "pull"; item: RepoItem; changes: string[] };
 
-export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onClose: () => void; flush: () => Promise<void> }) {
+export function RepositoryDialog({
+  open,
+  onClose,
+  flush,
+  project: projectId,
+  projectName,
+}: {
+  open: boolean;
+  onClose: () => void;
+  flush: () => Promise<void>;
+  /** tingkat yang sedang dibuka (w:<id file>): repo yang dipakai = yang berlaku untuknya (project, folder, atau file) */
+  project: string;
+  projectName: string;
+}) {
   const router = useRouter();
   const currentId = useEditor((s) => s.workflow.id);
   const log = useEditor((s) => s.log);
@@ -77,7 +90,7 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
     setError("");
     try {
       await flush();
-      const s = await api.repo.settings();
+      const s = await api.repo.settings(projectId);
       setSettings(s);
       if (!s.configured) {
         setView({ kind: "settings" });
@@ -85,8 +98,8 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
         return;
       }
       const [st, pr] = await Promise.all([
-        api.repo.status(),
-        api.repo.proposals().catch((e: Error) => {
+        api.repo.status(projectId),
+        api.repo.proposals(projectId).catch((e: Error) => {
           setProposalError(e.message);
           return null;
         }),
@@ -102,7 +115,7 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
     } finally {
       setLoading(false);
     }
-  }, [flush]);
+  }, [flush, projectId]);
 
   // dipasang setiap kali panel dibuka (lihat Toolbar), jadi status selalu diperiksa ulang
   useEffect(() => {
@@ -135,7 +148,8 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
 
   const pull = (item: RepoItem, opts: { force?: boolean; keepCopy?: boolean } = {}) =>
     act(`pull:${item.path}`, async () => {
-      const r = await api.repo.pull({ id: item.id ?? undefined, path: item.id ? undefined : item.path, ...opts });
+      // skenario yang baru diambil masuk ke project yang sedang dibuka
+      const r = await api.repo.pull({ id: item.id ?? undefined, path: item.id ? undefined : item.path, project: projectId, ...opts });
       if (r.needConfirm) {
         setView({ kind: "pull", item, changes: r.changes || [] });
         return;
@@ -225,7 +239,7 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
 
   const openProposal = (mr: RepoProposal, path: string) =>
     act(`mr:${mr.iid}:${path}`, async () => {
-      const d = await api.repo.proposal(mr.iid, path);
+      const d = await api.repo.proposal(projectId, mr.iid, path);
       setView({
         kind: "diff",
         back: "proposals",
@@ -266,6 +280,9 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
   const title = (
     <span className="flex items-center gap-2">
       Repository
+      <span className="rounded-full bg-accent/12 px-2 py-px text-[11.5px] font-medium text-accent" title="Pengaturan repo yang berlaku untuk file ini diatur di sini">
+        {settings?.owner && settings.ownerLevel !== "project" ? settings.owner : projectName}
+      </span>
       {project && (
         <a href={project.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-normal text-muted hover:text-accent">
           {project.name} · {settings?.branch}
@@ -293,7 +310,10 @@ export function RepositoryDialog({ open, onClose, flush }: { open: boolean; onCl
       )}
 
       {view.kind === "settings" && (
-        <SettingsForm
+        <RepoSettingsForm
+          scope={settings?.ownerScope || projectId}
+          label={settings?.owner || `project “${projectName}”`}
+          note={settings?.ownerLevel && settings.ownerLevel !== "file" ? "File lain di dalamnya yang tidak mengatur sendiri ikut memakai repo ini." : undefined}
           initial={settings}
           onSaved={() => {
             setView({ kind: "list" });
@@ -658,7 +678,24 @@ const PROVIDER_TEXT = {
   },
 } as const;
 
-function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | null; onSaved: () => void; onCancel?: () => void }) {
+/** Form koneksi repo untuk satu tingkat (project / folder / file); juga dipakai di dialog Pengaturan Explorer. */
+export function RepoSettingsForm({
+  scope,
+  label,
+  note,
+  initial,
+  onSaved,
+  onCancel,
+}: {
+  /** tingkat tempat pengaturan disimpan */
+  scope: string;
+  /** nama tingkat itu, misal project “easycash” / folder “Login” */
+  label: string;
+  note?: string;
+  initial: RepoSettings | null;
+  onSaved: () => void;
+  onCancel?: () => void;
+}) {
   const [form, setForm] = useState({
     provider: (initial?.provider || "gitlab") as RepoSettings["provider"],
     url: initial?.url || "",
@@ -666,10 +703,21 @@ function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | 
     branch: initial?.branch || "main",
     folder: initial?.folder || "workflows",
     token: initial?.token || "",
+    /** pinjam token project lain di server yang sama (tokennya tidak pernah lewat browser) */
+    reuseTokenFrom: "",
   });
+  const normUrl = (u: string) => (u || (form.provider === "github" ? "https://github.com" : "")).trim().replace(/\/+$/, "").toLowerCase();
+  const sources = (initial?.tokenSources ?? []).filter((x) => x.id !== scope && x.provider === form.provider && x.url === normUrl(form.url));
+  const reusing = sources.find((x) => x.id === form.reuseTokenFrom);
+  const payload = () => {
+    const { reuseTokenFrom, ...rest } = form;
+    return reusing ? { ...rest, token: "", reuseTokenFrom } : rest;
+  };
   const [busy, setBusy] = useState<"" | "test" | "save">("");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const set = (k: Exclude<keyof typeof form, "provider">) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: Exclude<keyof typeof form, "provider">) => (v: string) =>
+    // mengetik token sendiri = berhenti meminjam token project lain
+    setForm((f) => ({ ...f, [k]: v, ...(k === "token" ? { reuseTokenFrom: "" } : {}) }));
   const tx = PROVIDER_TEXT[form.provider];
   const t = repoTerms(form.provider);
   // ganti penyedia: token lama milik penyedia lain, jadi dikosongkan
@@ -677,14 +725,14 @@ function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | 
     setForm((f) => {
       if (f.provider === provider) return f;
       const url = provider === "github" ? (f.url && !/gitlab/i.test(f.url) ? f.url : "https://github.com") : /github\.com$/i.test(f.url) ? "" : f.url;
-      return { ...f, provider, url, token: f.token === "********" ? "" : f.token };
+      return { ...f, provider, url, token: f.token === "********" ? "" : f.token, reuseTokenFrom: "" };
     });
 
   async function test() {
     setBusy("test");
     setResult(null);
     try {
-      const r = await api.repo.test(form);
+      const r = await api.repo.test(scope, payload());
       if (r.missingBranch) {
         setResult({ ok: false, text: `Terhubung sebagai ${r.user} ke ${r.project}, tapi branch “${r.missingBranch}” tidak ada. Branch bawaan repo ini “${r.defaultBranch}”.` });
       } else if (r.empty) {
@@ -703,7 +751,7 @@ function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | 
     setBusy("save");
     setResult(null);
     try {
-      await api.repo.saveSettings(form);
+      await api.repo.saveSettings(scope, payload());
       onSaved();
     } catch (e) {
       setResult({ ok: false, text: (e as Error).message });
@@ -714,6 +762,9 @@ function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | 
 
   return (
     <div className="flex min-h-0 flex-col overflow-y-auto">
+      <p className="mb-3 rounded-lg bg-accent/8 px-3 py-2 text-[13px]">
+        Pengaturan repo untuk <b>{label}</b>. {note ?? ""} Subproject atau file tertentu bisa memakai repo lain: klik kanan di Explorer › <b>Pengaturan…</b>
+      </p>
       {!initial?.configured && <p className="mb-3 text-[13px]">{tx.intro}</p>}
       <Field label="Penyedia" group>
         <Segmented value={form.provider} onChange={switchProvider} options={[["gitlab", "GitLab"], ["github", "GitHub"]]} />
@@ -729,7 +780,22 @@ function SettingsForm({ initial, onSaved, onCancel }: { initial: RepoSettings | 
         <Field label="Folder skenario"><Input value={form.folder} onChange={(e) => set("folder")(e.target.value)} /></Field>
       </Row>
       <Field label="Personal Access Token" hint={`${tx.tokenHint} Token milik Anda sendiri, disimpan hanya di laptop ini dan tidak dikirim ke browser.`}>
-        <PasswordInput value={form.token} onChange={set("token")} />
+        {reusing ? (
+          <p className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-[13px]">
+            <span className="flex-1">Memakai token dari <b>{reusing.name}</b>.</span>
+            <Button size="sm" onClick={() => setForm((f) => ({ ...f, reuseTokenFrom: "" }))}>Isi token sendiri</Button>
+          </p>
+        ) : (
+          <PasswordInput value={form.token} onChange={set("token")} />
+        )}
+        {!reusing && sources.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
+            Atau pakai token yang sudah tersimpan untuk {t.name} yang sama:
+            {sources.map((x) => (
+              <Button key={x.id} size="sm" onClick={() => setForm((f) => ({ ...f, reuseTokenFrom: x.id, token: "" }))}>{x.name}</Button>
+            ))}
+          </div>
+        )}
       </Field>
       {initial?.configured && form.provider !== initial.provider && (
         <p className="mb-3 rounded-lg bg-warning/20 px-3 py-2 text-[12.5px]">

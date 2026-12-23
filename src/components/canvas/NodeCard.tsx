@@ -1,7 +1,8 @@
 "use client";
-import { memo, useContext } from "react";
-import { Loader2, Play } from "lucide-react";
+import { memo, useContext, useEffect, useState } from "react";
+import { Loader2, Play, Square } from "lucide-react";
 import { useEditor } from "@/stores/editor";
+import { api } from "@/lib/api";
 import { RunFromStart } from "./run-context";
 import { NODE_METAS } from "@/components/nodes/metas";
 import { problems } from "@/shared/validate";
@@ -68,22 +69,60 @@ function Port({ side }: { side: "in" | "out" }) {
 /** Tombol ▶ di kartu Start: simpan lalu jalankan semua kartu yang tersambung ke kartu ini. */
 function RunButton({ id, name }: { id: string; name: string }) {
   const run = useContext(RunFromStart);
-  const running = useEditor((s) => s.running);
-  const mine = useEditor((s) => s.runningStart === id);
+  // info run alur ini (bisa beberapa alur jalan bersamaan)
+  const info = useEditor((s) => s.runs[id]);
+  const running = !!info?.running;
+  const [stopping, setStopping] = useState(false);
+  // reset indikator "menghentikan" begitu run benar-benar berhenti
+  useEffect(() => {
+    if (!running) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset indikator saat run berakhir
+      setStopping(false);
+    }
+  }, [running]);
+
+  const stop = async () => {
+    if (!info?.runId) return;
+    setStopping(true);
+    try {
+      await api.stopRun(info.runId);
+    } catch {
+      setStopping(false);
+    }
+  };
+
+  if (running) {
+    // sedang berjalan → tombol stop: klik untuk menghentikan seluruh proses run ini
+    return (
+      <button
+        type="button"
+        data-stop
+        disabled={stopping}
+        onClick={(e) => {
+          e.stopPropagation();
+          stop();
+        }}
+        title={stopping ? "Menghentikan…" : "Hentikan run ini"}
+        aria-label="Hentikan run"
+        className="grid size-8 flex-none place-items-center rounded-full bg-danger text-white transition hover:brightness-110 disabled:opacity-60"
+      >
+        {stopping ? <Loader2 className="size-4 animate-spin" /> : <Square className="size-3.5 fill-current" />}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
       data-run
-      disabled={running}
-      onClick={() => run(id)}
-      title={running ? (mine ? "Sedang berjalan…" : "Tunggu run yang sedang berjalan selesai") : `Jalankan dari "${name}"`}
+      onClick={(e) => {
+        e.stopPropagation();
+        run(id);
+      }}
+      title={`Jalankan dari "${name}"`}
       aria-label={`Jalankan dari ${name}`}
-      className={cn(
-        "grid size-8 flex-none place-items-center rounded-full text-white transition",
-        mine ? "bg-warning" : "bg-success hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40",
-      )}
+      className="grid size-8 flex-none place-items-center rounded-full bg-success text-white transition hover:brightness-110"
     >
-      {mine ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4 translate-x-px fill-current" />}
+      <Play className="size-4 translate-x-px fill-current" />
     </button>
   );
 }

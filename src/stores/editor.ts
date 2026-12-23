@@ -48,6 +48,17 @@ export interface LogEntry {
   t: number;
   level: LogLevel;
   msg: string;
+  /** run (kartu Start) yang menghasilkan baris ini; kosong = pesan sistem (bukan dari run) */
+  startId?: string | null;
+  startName?: string;
+}
+
+/** Satu run yang sedang / pernah berjalan dari sebuah kartu Start (beberapa alur bisa jalan bersamaan). */
+export interface RunInfo {
+  runId: string | null;
+  running: boolean;
+  /** nama kartu Start saat run dimulai */
+  name: string;
 }
 export interface RunVar {
   type: string;
@@ -72,9 +83,8 @@ interface EditorState {
   /** naik setiap kali isi workflow berubah; dipakai autosave */
   revision: number;
 
-  running: boolean;
-  /** kartu Start yang sedang dijalankan */
-  runningStart: string | null;
+  /** run per kartu Start (beberapa alur bisa berjalan bersamaan); status/logs/vars di bawah gabungan semua run */
+  runs: Record<string, RunInfo>;
   status: Record<string, NodeStatus>;
   logs: LogEntry[];
   vars: Record<string, RunVar>;
@@ -114,9 +124,13 @@ interface EditorState {
   setView: (view: { pan: { x: number; y: number }; zoom: number }) => void;
   setSaveState: (s: SaveState) => void;
 
-  startRun: (startId: string) => void;
-  finishRun: () => void;
-  log: (level: LogLevel, msg: string, t?: number) => void;
+  /** mulai run dari kartu Start ini (name = nama kartu, untuk label log & toolbar) */
+  startRun: (startId: string, name: string) => void;
+  /** simpan id run yang diberi server */
+  setRunId: (startId: string, runId: string) => void;
+  /** tandai run alur ini selesai */
+  finishRun: (startId: string) => void;
+  log: (level: LogLevel, msg: string, t?: number, startId?: string | null, startName?: string) => void;
   setNodeStatus: (id: string, status: NodeStatus) => void;
   setVar: (name: string, v: RunVar) => void;
 }
@@ -189,8 +203,7 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: [],
     saveState: "idle",
     revision: 0,
-    running: false,
-    runningStart: null,
+    runs: {},
     status: {},
     logs: [],
     vars: {},
@@ -202,6 +215,7 @@ export const useEditor = create<EditorState>((set, get) => {
         selection: [],
         revision: 0,
         saveState: "idle",
+        runs: {},
         status: {},
         logs: [{ t: Date.now(), level: "info", msg: "Siap. Tekan ▶ di kartu Start untuk menjalankan workflow." }],
         vars: {},
@@ -317,15 +331,30 @@ export const useEditor = create<EditorState>((set, get) => {
     setView: ({ pan, zoom }) => set({ pan, zoom }),
     setSaveState: (saveState) => set({ saveState }),
 
-    startRun: (startId) => set({ running: true, runningStart: startId, status: {}, logs: [], vars: {} }),
-    finishRun: () => {
-      const { workflow, vars } = get();
-      try {
-        localStorage.setItem(varsKey(workflow.id), JSON.stringify(vars));
-      } catch {}
-      set({ running: false, runningStart: null });
-    },
-    log: (level, msg, t = Date.now()) => set((s) => ({ logs: [...s.logs, { t, level, msg }] })),
+    startRun: (startId, name) =>
+      set((s) => {
+        // bersihkan status & log alur ini saja (run alur lain tetap berjalan)
+        const flow = new Set(flowOf(s.workflow, startId));
+        const status = { ...s.status };
+        for (const id of flow) delete status[id];
+        status[startId] = "running";
+        return {
+          runs: { ...s.runs, [startId]: { runId: null, running: true, name } },
+          status,
+          logs: s.logs.filter((l) => l.startId !== startId),
+        };
+      }),
+    setRunId: (startId, runId) =>
+      set((s) => (s.runs[startId] ? { runs: { ...s.runs, [startId]: { ...s.runs[startId], runId } } } : {})),
+    finishRun: (startId) =>
+      set((s) => {
+        try {
+          localStorage.setItem(varsKey(s.workflow.id), JSON.stringify(s.vars));
+        } catch {}
+        const info = s.runs[startId];
+        return info ? { runs: { ...s.runs, [startId]: { ...info, running: false } } } : {};
+      }),
+    log: (level, msg, t = Date.now(), startId = null, startName) => set((s) => ({ logs: [...s.logs, { t, level, msg, startId, startName }] })),
     setNodeStatus: (id, status) => set((s) => ({ status: { ...s.status, [id]: status } })),
     setVar: (name, v) => set((s) => ({ vars: { ...s.vars, [name]: v } })),
   };

@@ -90,8 +90,9 @@ export function gitlab(cfg, fetchImpl = fetch) {
         body: { branch, commit_message: 'Siapkan repo skenario QAnvas', actions: [{ action: 'create', file_path: 'README.md', content: readme }] },
       }),
     /** Daftar file di folder pada branch: [{ path, name, id (blob) }] (kosong kalau folder belum ada). */
+    /** Semua file di folder skenario, termasuk subfolder (folder di Explorer QAnvas). */
     async tree(ref, folder) {
-      const items = await all(`${project}/repository/tree?ref=${enc(ref)}&path=${enc(folder)}`, 'membaca daftar skenario');
+      const items = await all(`${project}/repository/tree?ref=${enc(ref)}&path=${enc(folder)}&recursive=true`, 'membaca daftar skenario');
       return items.filter((i) => i.type === 'blob');
     },
     /** Isi file: { content (teks), blob, commit } atau null kalau tidak ada. */
@@ -104,11 +105,15 @@ export function gitlab(cfg, fetchImpl = fetch) {
     history: (ref, path) => all(`${project}/repository/commits?ref_name=${enc(ref)}&path=${enc(path)}`, `membaca riwayat ${path}`),
     /** Merge Request yang memuat commit ini. */
     mergeRequestsOfCommit: (sha) => call('GET', `${project}/repository/commits/${enc(sha)}/merge_requests`, { what: 'membaca Merge Request commit', allow404: true }),
-    /** Commit satu file ke branch; startBranch = buat branch baru dari branch itu. */
-    commit({ branch, startBranch, message, path, content, create }) {
+    /**
+     * Commit satu file ke branch; startBranch = buat branch baru dari branch itu.
+     * previousPath = file dipindah ke folder lain (dalam commit yang sama).
+     */
+    commit({ branch, startBranch, message, path, content, create, previousPath }) {
+      const action = previousPath ? { action: 'move', previous_path: previousPath, file_path: path, content } : { action: create ? 'create' : 'update', file_path: path, content };
       return call('POST', `${project}/repository/commits`, {
         what: 'menyimpan perubahan ke branch',
-        body: { branch, ...(startBranch ? { start_branch: startBranch } : {}), commit_message: message, actions: [{ action: create ? 'create' : 'update', file_path: path, content }] },
+        body: { branch, ...(startBranch ? { start_branch: startBranch } : {}), commit_message: message, actions: [action] },
       });
     },
     /** Buka Merge Request. */

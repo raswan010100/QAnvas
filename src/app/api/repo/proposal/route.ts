@@ -10,7 +10,7 @@ export const GET = handle(async (req: Request) => {
   const path = q.get("path");
   if (!iid || !path) return fail("Parameter iid dan path wajib");
   try {
-    return json(await repoProposalFile({ iid, path }));
+    return json(await repoProposalFile({ iid, path, project: q.get("project") ?? "" }));
   } catch (e) {
     const err = e as Error & { status?: number };
     return fail(err.message, err.status && err.status >= 400 ? err.status : 502);

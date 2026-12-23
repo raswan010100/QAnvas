@@ -1,15 +1,17 @@
 // Tes koneksi ke GitLab / GitHub dengan pengaturan yang tersimpan (atau yang sedang diisi, sebelum disimpan).
 import { body, fail, handle, json } from "@/server/http";
-import { readSettings, repoClient } from "@/server/repo/sync";
+import { readSettings, repoClient, resolveToken } from "@/server/repo/sync";
 
 export const dynamic = "force-dynamic";
 
 export const POST = handle(async (req: Request) => {
-  const saved = await readSettings();
+  const scope = new URL(req.url).searchParams.get("project") ?? "";
+  const saved = await readSettings(scope);
   const input = await body<Record<string, string>>(req);
-  const cfg = { ...saved, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v)) };
-  if (input.token === "********" || !input.token) cfg.token = saved.token;
+  const cfg = { ...saved, ...Object.fromEntries(Object.entries(input).filter(([k, v]) => typeof v === "string" && v && k !== "reuseTokenFrom")) };
   if (cfg.provider === "github" && !cfg.url) cfg.url = "https://github.com";
+  // token: yang tersimpan (MASK/kosong), pinjaman dari project lain, atau yang baru diketik
+  cfg.token = input.reuseTokenFrom || (input.token && input.token !== "********") ? await resolveToken(scope, input, saved, cfg.provider, cfg.url) : saved.token;
   if (!cfg.url || !cfg.project || !cfg.token) return fail("Isi alamat, repo/project, dan token dulu");
   try {
     const gl = repoClient(cfg);

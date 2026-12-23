@@ -5,10 +5,10 @@ import { Dialog } from "@/components/ui/dialog";
 import type { NodeType } from "@/shared/types";
 
 const STEPS = [
-  ["Tambah kartu", "Seret kartu dari daftar di kiri ke kanvas, atau klik dua kali kartu di daftar."],
+  ["Tambah kartu", "Buka daftar kartu (ikon kotak-kotak di bilah paling kiri), lalu seret kartu ke kanvas atau klik dua kali kartu di daftar."],
   ["Sambungkan", "Tarik dari titik bulat di kanan sebuah kartu ke kartu berikutnya. Run berjalan mengikuti kabel, dimulai dari kartu Start."],
   ["Isi kartu", "Klik kartu untuk membuka isiannya di panel kanan. Tanda ⚠ di kartu berarti masih ada isian yang kurang."],
-  ["Jalankan", "Tekan tombol ▶ di kartu Start. Yang dijalankan hanya kartu yang tersambung ke Start itu, jadi beberapa alur bisa disimpan dalam satu workflow dengan Start masing-masing. Prosesnya tampil di panel Log, dan setiap kartu berubah warna sesuai hasilnya."],
+  ["Jalankan", "Tekan tombol ▶ di kartu Start. Yang dijalankan hanya kartu yang tersambung ke Start itu, jadi beberapa alur bisa disimpan dalam satu workflow dengan Start masing-masing. Beberapa alur Start bisa dijalankan bersamaan: tekan ▶ di Start lain tanpa menunggu yang pertama selesai. Prosesnya tampil di panel Log (diberi label dan bisa disaring per alur), dan setiap kartu berubah warna sesuai hasilnya."],
   ["Lihat hasil", "Klik link /runs/… di log untuk membuka screenshot atau file hasil. Tab Variabel menampilkan nilai yang diambil."],
 ];
 
@@ -21,6 +21,8 @@ const STATUS: [string, string][] = [
 const SHORTCUTS: [string, string][] = [
   ["Geser kanvas", "seret area kosong, atau scroll"],
   ["Zoom", "Ctrl/⌘ + scroll, pinch di trackpad, atau tombol − / + di pojok kanan bawah"],
+  ["Explorer: project, folder, file", "ikon folder di bilah paling kiri. Repo GitLab/GitHub, TestRail, dan folder report diatur lewat klik kanan › Pengaturan di project, dan bisa diganti per folder (subproject) atau per file; yang di bawahnya otomatis ikut kecuali mengatur sendiri (ikon roda gigi). Folder ikut menjadi folder di repo saat diajukan; file berisi alur kartu dan dibuka dengan sekali klik. Klik kanan untuk membuat / mengganti nama / menghapus, seret untuk memindahkan, F2 ganti nama. Ikon di bawahnya membuka daftar kartu"],
+  ["Buka folder / file dari komputer", "ikon Buka di atas Explorer (atau klik kanan area kosong): Buka folder… menjadikan folder di komputer sebagai project — setiap file *.qanvas.json di dalamnya (termasuk subfolder) jadi file alur; Buka file… membuka satu file. Perubahan langsung disimpan ke file aslinya, termasuk password & nilai rahasia (hati-hati kalau folder itu di-commit ke git). Membuat, mengganti nama, memindah, dan menghapus file/folder di Explorer juga terjadi di disk. Tutup folder / Tutup file hanya melepasnya dari QAnvas"],
   ["Zoom 100% / perbesar / perkecil", "Ctrl/⌘ + 0, Ctrl/⌘ +, Ctrl/⌘ −"],
   ["Lihat semua kartu", "tombol Paskan (ikon kotak) di pojok kanan bawah"],
   ["Pilih banyak kartu", "Shift + klik kartu, Shift + seret di area kosong, atau Ctrl/⌘ + A untuk semua; Esc untuk batal"],

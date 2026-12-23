@@ -12,6 +12,16 @@ Workflow builder untuk QA automation bergaya n8n. Kartu di-drag ke kanvas, disam
 
 > Versi Express.js yang lama ada di branch `express_js`.
 
+
+### Menjalankan beberapa alur sekaligus
+
+Tiap kartu Start punya tombol ▶ sendiri. Beberapa alur Start bisa **berjalan bersamaan**: tekan ▶ di satu Start, dan tanpa menunggu selesai, tekan ▶ di Start lain. Masing-masing berjalan sebagai run terpisah di server (browser dan variabelnya sendiri).
+
+- Tombol ▶ yang sedang berjalan berputar; tombol Start lain tetap bisa ditekan.
+- Toolbar menunjukkan berapa alur sedang berjalan.
+- Di panel Log, tiap baris diberi label nama alur-nya, dan ada pilihan untuk menyaring log per alur.
+- Menekan ▶ pada alur yang sudah berjalan tidak melakukan apa-apa (tidak menjalankan dua kali alur yang sama).
+
 ## Menjalankan
 
 Butuh Node.js 22.13 atau lebih baru.
