@@ -9,13 +9,17 @@ const DELAY = 700;
  * Simpan workflow otomatis setiap ada perubahan (ditunda sebentar).
  * Mengembalikan flush(): simpan sekarang juga, dipakai sebelum run / pindah workflow.
  */
-export function useAutosave(onSaved?: (name: string) => void) {
+export function useAutosave(onSaved?: (name: string) => void, paused = false) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pausedRef = useRef(paused);
+  useEffect(() => void (pausedRef.current = paused), [paused]);
   const savedRevision = useRef(0);
 
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     const { workflow, revision, setSaveState, log } = useEditor.getState();
+    // tab terkunci (dibuka juga di tab lain): jangan menimpa file
+    if (pausedRef.current) return;
     if (revision === savedRevision.current) return;
     setSaveState("saving");
     try {
@@ -32,6 +36,7 @@ export function useAutosave(onSaved?: (name: string) => void) {
   useEffect(
     () =>
       useEditor.subscribe((s, prev) => {
+        if (pausedRef.current) return;
         if (s.revision === prev.revision || s.revision === 0) return;
         s.setSaveState("saving");
         if (timer.current) clearTimeout(timer.current);

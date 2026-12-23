@@ -3,7 +3,7 @@
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { dirs, newId } from '../store.js';
+import { dirs, newId, projectOf } from '../store.js';
 import { problems } from '@/shared/validate';
 import upload from './nodes/upload.js';
 import scenario from './nodes/scenario.js';
@@ -21,6 +21,8 @@ import { GENERATOR_NAMES } from '@/shared/pattern';
 import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf, isTable } from './vars.js';
 import { toRowTable } from '@/shared/table';
 import { builtinValues, rawValue, varProblems } from '@/shared/wfvars';
+import { parseCaseIds } from '@/shared/testrail';
+import { sendRunToTestRail } from '../testrail/service.js';
 
 const handlers = { start: async () => {}, upload, download, generate, database, scenario, readfile, verify, api, job, report, setvar };
 // kartu yang selalu dijalankan paling akhir, juga saat ada kartu yang gagal (di mana pun posisinya)
@@ -94,17 +96,59 @@ function safeRunVersion(wf) {
   }
 }
 
+/** Case TestRail yang ditautkan di kartu Start yang dijalankan (lihat kartu Start → Case TestRail). */
+function testrailLinks(wf, startId) {
+  const starts = (wf.nodes || []).filter((n) => n.type === 'start' && (!startId || n.id === startId));
+  const cases = [];
+  const invalid = [];
+  let auto = false;
+  for (const s of starts) {
+    const p = parseCaseIds(s.data?.testrailCases);
+    for (const id of p.ids) if (!cases.includes(id)) cases.push(id);
+    invalid.push(...p.invalid);
+    if (p.ids.length && s.data?.testrailSend !== false) auto = true;
+  }
+  return { cases, invalid, auto };
+}
+
+/**
+ * Kartu Report yang akan dijalankan oleh run dari kartu Start ini (yang tersambung ke alurnya).
+ * Dipakai juga sebelum run dimulai, untuk memastikan folder report sudah ditentukan.
+ */
+export function reportCards(wf, startId) {
+  try {
+    const reach = reachable(wf, runRoots(wf, startId));
+    return wf.nodes.filter((n) => FINAL.has(n.type) && reach.has(n.id));
+  } catch {
+    // kartu Start tidak ditemukan: dilaporkan saat run
+    return [];
+  }
+}
+
 export function startRun(wf, opts = {}) {
   const startId = opts.startId ?? null;
+  const tr = testrailLinks(wf, startId);
   const run = {
     id: newId(),
     /** kartu Start yang dipilih; null = semua kartu Start */
     startId,
     workflowId: wf.id,
     workflowName: wf.name,
+    /** project workflow ini: menentukan folder tujuan report */
+    project: projectOf(wf),
     /** versi skenario dari repo bersama yang dipakai run ini (dicantumkan di log & report) */
     scenarioVersion: safeRunVersion(wf),
+    /** test case TestRail dari kartu Start ini; hasil dikirim otomatis bila testrailAuto */
+    testrailCases: tr.cases,
+    testrailAuto: tr.auto,
+    testrailInvalid: tr.invalid,
+    /** catatan pengiriman ke TestRail (diisi setelah terkirim) */
+    testrail: null,
     status: 'running',
+    /** diset true oleh stopRun(); loop berhenti & browser ditutup */
+    cancelled: false,
+    abort: new AbortController(),
+    ctx: null, // diisi saat execute berjalan, agar stopRun bisa menutup browser
     startedAt: new Date().toISOString(),
     finishedAt: null,
     nodes: {},
@@ -119,6 +163,21 @@ export function startRun(wf, opts = {}) {
   runs.set(run.id, run);
   execute(run, wf).catch((e) => console.error('[run]', e));
   return run;
+}
+
+/** Hentikan run yang sedang berjalan: setel flag, batalkan operasi, tutup browser. */
+export async function stopRun(id) {
+  const run = runs.get(id);
+  if (!run || run.status !== 'running') return false;
+  run.cancelled = true;
+  try {
+    run.abort.abort();
+  } catch {}
+  // tutup browser agar aksi Playwright yang sedang berjalan langsung berhenti
+  try {
+    await run.ctx?.browser?.close();
+  } catch {}
+  return true;
 }
 
 function emit(run, event) {
@@ -147,7 +206,9 @@ async function execute(run, wf) {
     softFailures: [],
     run,
     workflow: wf,
+    signal: run.abort.signal,
   };
+  run.ctx = ctx;
   ctx.interp = (s) => interpolate(s, ctx.vars);
   ctx.resolve = (s) => resolveValue(s, ctx.vars);
   ctx.setVar = (name, value, nodeId) => {
@@ -197,6 +258,10 @@ async function execute(run, wf) {
       };
       result = await handlers[node.type](live, child, ctx);
     } catch (e) {
+      if (run.cancelled) {
+        done('skipped');
+        throw e;
+      }
       done('failed', { error: e.message });
       throw e;
     }
@@ -218,8 +283,14 @@ async function execute(run, wf) {
     ctx.log('info', `Mulai "${wf.name}"${start ? ` dari "${start.data?.name || 'Start'}"` : ''} — ${order.length} kartu`);
     if (run.scenarioVersion) ctx.log('info', `Skenario: ${run.scenarioVersion.label}`);
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
-    for (const node of order) await runNode(node);
-    if (ctx.softFailures.length) {
+    for (const node of order) {
+      if (run.cancelled) break;
+      await runNode(node);
+    }
+    if (run.cancelled) {
+      run.status = 'stopped';
+      ctx.log('warn', '⏹ Run dihentikan oleh pengguna');
+    } else if (ctx.softFailures.length) {
       run.status = 'failed';
       ctx.log('error', `✕ Selesai dengan ${ctx.softFailures.length} verifikasi gagal:`);
       ctx.softFailures.forEach((f) => ctx.log('error', `   • ${f}`));
@@ -228,8 +299,13 @@ async function execute(run, wf) {
       ctx.log('ok', '✓ Semua kartu berhasil');
     }
   } catch (e) {
-    run.status = 'failed';
-    ctx.log('error', `✕ ${e.message}`);
+    if (run.cancelled) {
+      run.status = 'stopped';
+      ctx.log('warn', '⏹ Run dihentikan oleh pengguna');
+    } else {
+      run.status = 'failed';
+      ctx.log('error', `✕ ${e.message}`);
+    }
   }
 
   // kartu yang tidak sempat jalan karena run berhenti lebih awal
@@ -242,14 +318,8 @@ async function execute(run, wf) {
     if (ctx.browser) await ctx.browser.close().catch(() => {});
     ctx.browser = null;
     // kartu Report yang tersambung ke kartu Start ini: selalu jalan paling akhir, berdasarkan hasil di atas
-    let finals = [];
-    try {
-      const reach = reachable(wf, runRoots(wf, run.startId));
-      finals = wf.nodes.filter((n) => FINAL.has(n.type) && reach.has(n.id));
-    } catch {
-      // kartu Start tidak ditemukan: sudah dilaporkan di atas
-    }
-    if (finals.length) {
+    const finals = reportCards(wf, run.startId);
+    if (finals.length && !run.cancelled) {
       run.finishedAt = new Date().toISOString();
       for (const node of finals) {
         try {
@@ -258,6 +328,25 @@ async function execute(run, wf) {
           run.status = 'failed';
           ctx.log('error', `✕ ${e.message}`, node.id);
         }
+      }
+    }
+    // kirim hasil ke TestRail (setelah report, supaya report bisa ikut dilampirkan); tidak pernah menggagalkan run
+    if (run.testrailInvalid?.length) ctx.log('warn', `TestRail: "${run.testrailInvalid.join('", "')}" bukan case ID (contoh: C4076), dilewati`);
+    if (run.testrailAuto && !run.cancelled) {
+      run.finishedAt = new Date().toISOString();
+      ctx.log('info', `▶ Kirim hasil ke TestRail (${run.testrailCases.map((c) => `C${c}`).join(', ')})`);
+      let timer;
+      try {
+        await Promise.race([
+          sendRunToTestRail(run, ctx.log, redact),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('TestRail tidak menjawab dalam 2 menit')), 120000);
+          }),
+        ]);
+      } catch (e) {
+        ctx.log('warn', `TestRail: hasil belum terkirim — ${String(e.message).replace(/\.+$/, '')}. Bisa dikirim ulang dari menu Report.`);
+      } finally {
+        clearTimeout(timer);
       }
     }
   } finally {
@@ -351,7 +440,7 @@ function tableInfo(value) {
 /** Salinan data run tanpa EventEmitter (dan field lain yang disebut). */
 function snapshot(run, ...omit) {
   const copy = { ...run };
-  for (const k of ['emitter', ...omit]) delete copy[k];
+  for (const k of ['emitter', 'ctx', 'abort', ...omit]) delete copy[k];
   return copy;
 }
 

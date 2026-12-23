@@ -10,5 +10,6 @@ export const GET = handle(async (req: Request) => {
   if (!id) return fail("Parameter id wajib");
   const wf = await getWorkflow(id);
   if (!wf) return fail("Workflow tidak ditemukan", 404);
-  return json({ configured: isConfigured(await readSettings()), ...runVersion(wf) });
+  // repo yang berlaku untuk file ini (diatur di file, folder, atau project-nya)
+  return json({ configured: isConfigured(await readSettings(`w:${wf.id}`)), ...runVersion(wf) });
 });

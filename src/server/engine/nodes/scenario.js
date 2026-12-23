@@ -174,14 +174,16 @@ export default async function scenario(node, ctx, shared) {
         default:
           throw new Error(`aksi "${s.action}" tidak dikenal`);
       }
+      // nama langkah untuk log & screenshot: pakai label pengguna bila ada
+      const stepName = s.label?.trim() || `${ACTIONS[s.action]} ${s.xpath || ''}`.trim();
       // nilai yang diketik tidak ditulis ke log (bisa berisi password)
       const detail = s.action === 'type' ? `(${s.value.length} karakter)` : s.action === 'open' || s.action === 'wait' || s.action === 'assertText' ? s.value : s.action === 'get' ? `[${GET_PROPS[s.prop || 'text']}${s.prop === 'attr' ? ' ' + s.attr : ''}] ${extra}` : extra;
-      ctx.log('ok', `  ${i + 1}. ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd());
+      ctx.log('ok', s.label?.trim() ? `  ${i + 1}. ${s.label.trim()} — ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd() : `  ${i + 1}. ${ACTIONS[s.action]} ${s.xpath || ''} ${detail}`.trimEnd());
       // screenshot per langkah (pilihan di langkah), atau semua langkah kalau mode kartu "Setiap langkah"
       const want = s.shot || (mode === 'each' ? 'screen' : '');
       if (want) {
         const name = `${node.id}-langkah-${i + 1}.png`;
-        const label = s.shotLabel?.trim() || `Langkah ${i + 1}: ${ACTIONS[s.action]} ${s.xpath || ''}`.trim();
+        const label = s.shotLabel?.trim() || `Langkah ${i + 1}: ${stepName}`.trim();
         const how = want === 'full' ? true : want === 'element' && loc ? loc : false;
         if (want === 'element' && !loc) ctx.log('warn', `     langkah ini tidak punya elemen, screenshot diambil dari layar`);
         await shot(name, label, how);
@@ -195,10 +197,11 @@ export default async function scenario(node, ctx, shared) {
     }
   } catch (e) {
     const file = `${node.id}-gagal.png`;
-    const where0 = i >= 0 && d.steps[i] ? `Langkah ${i + 1} gagal: ${ACTIONS[d.steps[i].action]}` : 'Gagal membuka halaman';
+    const nm = (st) => st.label?.trim() || `${ACTIONS[st.action]} ${st.xpath || ''}`.trim();
+    const where0 = i >= 0 && d.steps[i] ? `Langkah ${i + 1} gagal: ${nm(d.steps[i])}` : 'Gagal membuka halaman';
     await shot(file, where0);
     ctx.log('error', `Screenshot saat gagal: /runs/${ctx.runId}/${file}`);
-    const where = i >= 0 && d.steps[i] ? `Langkah ${i + 1} (${ACTIONS[d.steps[i].action]})` : `Membuka ${d.url}`;
+    const where = i >= 0 && d.steps[i] ? `Langkah ${i + 1} (${nm(d.steps[i])})` : `Membuka ${d.url}`;
     throw new Error(`${where} gagal: ${String(e.message).split('\n')[0]}`);
   } finally {
     await page.close().catch(() => {});

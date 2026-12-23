@@ -163,10 +163,14 @@ export function github(cfg, fetchImpl = fetch) {
         await call('POST', `${repo}/git/refs`, { what: `membuat branch ${branch}`, body: { ref: `refs/heads/${branch}`, sha: head.object.sha } });
       }
     },
+    /** Semua file di folder skenario, termasuk subfolder (folder di Explorer QAnvas). */
     async tree(ref, folder) {
-      const items = await call('GET', `${repo}/contents/${encPath(folder)}?ref=${enc(ref)}`, { what: 'membaca daftar skenario', allow404: true, allow409: true });
-      if (!Array.isArray(items)) return [];
-      return items.filter((i) => i.type === 'file').map((i) => ({ path: i.path, name: i.name, id: i.sha, type: 'blob' }));
+      const t = await call('GET', `${repo}/git/trees/${encPath(ref)}?recursive=1`, { what: 'membaca daftar skenario', allow404: true, allow409: true });
+      if (!t || !Array.isArray(t.tree)) return [];
+      const prefix = `${String(folder).replace(/\/+$/, '')}/`;
+      return t.tree
+        .filter((i) => i.type === 'blob' && i.path.startsWith(prefix))
+        .map((i) => ({ path: i.path, name: i.path.split('/').pop(), id: i.sha, type: 'blob' }));
     },
     async file(ref, path) {
       const f = await call('GET', `${repo}/contents/${encPath(path)}?ref=${enc(ref)}`, { what: `membaca ${path}`, allow404: true, allow409: true });
@@ -200,17 +204,27 @@ export function github(cfg, fetchImpl = fetch) {
       }
       return out;
     },
-    async commit({ branch, startBranch, message, path, content, create }) {
+    /** previousPath = file dipindah ke folder lain: tulis di tempat baru, lalu hapus yang lama. */
+    async commit({ branch, startBranch, message, path, content, create, previousPath }) {
       if (startBranch) {
         const from = await call('GET', `${repo}/git/ref/heads/${encPath(startBranch)}`, { what: `membaca branch ${startBranch}` });
         await call('POST', `${repo}/git/refs`, { what: 'membuat branch', body: { ref: `refs/heads/${branch}`, sha: from.object.sha } });
       }
       const sha = await contentSha(branch, path);
-      if (create && sha) throw new GitHubError(`File ${path} sudah ada di branch ${branch}`, 409);
+      if ((create || previousPath) && sha) throw new GitHubError(`File ${path} sudah ada di branch ${branch}`, 409);
       const r = await call('PUT', `${repo}/contents/${encPath(path)}`, {
         what: 'menyimpan perubahan ke branch',
         body: { message, content: Buffer.from(content, 'utf8').toString('base64'), branch, ...(sha ? { sha } : {}) },
       });
+      if (previousPath) {
+        const old = await contentSha(branch, previousPath);
+        if (old) {
+          await call('DELETE', `${repo}/contents/${encPath(previousPath)}`, {
+            what: `memindahkan ${previousPath}`,
+            body: { message: `${message} (pindah dari ${previousPath})`, sha: old, branch },
+          });
+        }
+      }
       return { id: r.commit?.sha };
     },
     async openMergeRequest({ source, target, title, description }) {

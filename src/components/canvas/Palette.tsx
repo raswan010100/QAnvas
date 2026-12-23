@@ -18,7 +18,7 @@ export function Palette() {
   return (
     <aside
       className={cn(
-        "col-start-1 row-span-2 row-start-1 overflow-y-auto overflow-x-hidden border-r border-line bg-panel max-[900px]:row-span-1 max-[900px]:row-start-auto max-[900px]:flex max-[900px]:gap-2 max-[900px]:overflow-x-auto max-[900px]:p-3.5",
+        "min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-panel max-[900px]:flex max-[900px]:gap-2 max-[900px]:overflow-x-auto max-[900px]:p-3.5",
         open ? "p-3.5" : "px-2 py-3",
       )}
     >

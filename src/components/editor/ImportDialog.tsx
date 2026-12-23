@@ -1,5 +1,5 @@
 "use client";
-// Import workflow dari file .json: pilih/seret file, lihat ringkasannya, lalu buat workflow baru
+// Import workflow dari file .qanvas.json (file lain ditolak): pilih/seret file, lihat ringkasannya, lalu buat workflow baru
 // atau ganti isi workflow yang sedang dibuka.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { parseWorkflowFile, type WorkflowFile } from "@/lib/workflow-file";
+import { checkWorkflowFileName, parseWorkflowFile, type WorkflowFile } from "@/lib/workflow-file";
+import { notQanvasContentMessage } from "@/shared/qanvas-file";
 import { useEditor } from "@/stores/editor";
 import { NODE_METAS } from "@/components/nodes/metas";
 
 const MAX_MB = 10;
 
-export function ImportDialog({ open, onClose, flush }: { open: boolean; onClose: () => void; flush: () => Promise<void> }) {
+export function ImportDialog({ open, onClose, flush, project, folder }: { open: boolean; onClose: () => void; flush: () => Promise<void>; project: string; folder: string }) {
   const router = useRouter();
   const current = useEditor((s) => s.workflow);
   const replaceGraph = useEditor((s) => s.replaceGraph);
@@ -40,11 +41,17 @@ export function ImportDialog({ open, onClose, flush }: { open: boolean; onClose:
     if (!f) return;
     setError(null);
     setFile(null);
+    // hanya file .qanvas.json
+    try {
+      checkWorkflowFileName(f.name);
+    } catch (e) {
+      return setError((e as Error).message);
+    }
     if (f.size > MAX_MB * 1024 * 1024) return setError(`File terlalu besar (maksimal ${MAX_MB} MB).`);
     try {
       setFile({ name: f.name, wf: parseWorkflowFile(await f.text()) });
     } catch (e) {
-      setError(`Tidak bisa diimpor: ${(e as Error).message}.`);
+      setError(notQanvasContentMessage(f.name, (e as Error).message));
     }
   }
 
@@ -53,7 +60,8 @@ export function ImportDialog({ open, onClose, flush }: { open: boolean; onClose:
     setBusy(true);
     try {
       await flush();
-      const wf = await api.createWorkflow(file.wf);
+      // masuk ke project & folder file yang sedang dibuka
+      const wf = await api.createWorkflow({ ...file.wf, project, folder });
       close();
       router.push(`/workflows/${wf.id}`);
     } catch (e) {
@@ -95,7 +103,7 @@ export function ImportDialog({ open, onClose, flush }: { open: boolean; onClose:
         )
       }
     >
-      <input ref={input} type="file" accept=".json,application/json" className="hidden" onChange={(e) => read(e.target.files?.[0])} aria-label="Pilih file workflow" />
+      <input ref={input} type="file" accept=".qanvas.json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} aria-label="Pilih file workflow" />
       {!file ? (
         <button
           type="button"
@@ -116,7 +124,7 @@ export function ImportDialog({ open, onClose, flush }: { open: boolean; onClose:
           )}
         >
           <Upload className="size-7 text-muted" />
-          <span className="font-semibold">Pilih file .json</span>
+          <span className="font-semibold">Pilih file .qanvas.json</span>
           <span className="text-[12.5px] text-muted">atau seret file hasil Export ke sini</span>
         </button>
       ) : (

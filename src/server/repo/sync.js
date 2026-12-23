@@ -8,54 +8,122 @@
 //   version info versi resmi itu: nomor, commit, tanggal, penyetuju (untuk toolbar & laporan)
 //   mr      Merge Request yang sedang diajukan: { iid, url, branch, state, blob }
 // Status dihitung dengan membandingkan blob id: isi lokal (dihitung dengan cara Git), versi dasar, dan versi di main.
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { DATA_DIR, getWorkflow, listWorkflows, newId, writeWorkflowRaw } from '../store.js';
+import { folderOf, getWorkflow, listWorkflows, newId, normFolder, projectOf, writeWorkflowRaw } from '../store.js';
+import { effectiveForWorkflows, effectiveSetting, nodeKey, ownSettingAt, ownerForFolder, parseScope, setOwnSetting, tokenSources } from '../projects.js';
 import { gitlab } from './gitlab.js';
 import { github } from './github.js';
 import { repoTerms } from '@/shared/repo-terms';
 import { SECRET_FIELDS } from '@/shared/constants';
 import { describeChanges, repoDocument, repoFileName, repoText, REPO_EXT } from '@/shared/repo-content';
 
-const SETTINGS = path.join(DATA_DIR, 'repo.json');
 const MASK = '********';
 
-// ---------- pengaturan ----------
+// ---------- folder Explorer ↔ folder di repo ----------
 
-const DEFAULTS = { provider: 'gitlab', url: '', project: '', branch: 'main', folder: 'workflows', token: '' };
+/** Folder workflow relatif terhadap tingkat pemilik pengaturan repo (folder di atasnya tidak ikut ke repo). */
+function relFolder(s, folder) {
+  if (s.ownerFile) return '';
+  const base = s.ownerFolder || '';
+  if (!base) return folder;
+  return folder === base ? '' : folder.startsWith(`${base}/`) ? folder.slice(base.length + 1) : folder;
+}
 
-export async function readSettings() {
+/**
+ * Lokasi file skenario di repo sesuai folder workflow di Explorer:
+ * <folder repo>/<folder Explorer, relatif ke tingkat yang mengatur repo>/<nama file>.
+ * Nama file yang sudah tertaut dipertahankan.
+ */
+export function repoPathFor(s, wf) {
+  const sub = relFolder(s, folderOf(wf));
+  const base = wf.repo?.path ? wf.repo.path.split('/').pop() : repoFileName(wf.name);
+  return `${s.folder}/${sub ? `${sub}/` : ''}${base}`;
+}
+
+/** Folder Explorer dari path di repo: workflows/Login/a.qanvas.json → "<folder pemilik>/Login". */
+export function folderFromPath(s, p) {
+  const base = s.ownerFile ? '' : s.ownerFolder || '';
+  const prefix = `${s.folder}/`;
+  if (!String(p).startsWith(prefix)) return base;
+  const rel = String(p).slice(prefix.length);
+  const i = rel.lastIndexOf('/');
   try {
-    return { ...DEFAULTS, ...JSON.parse(await fs.readFile(SETTINGS, 'utf8')) };
+    const sub = i > 0 ? normFolder(rel.slice(0, i)) : '';
+    return normFolder([base, sub].filter(Boolean).join('/'));
   } catch {
-    return { ...DEFAULTS };
+    return base;
   }
+}
+
+// ---------- pengaturan (project › folder › file) ----------
+
+/**
+ * Pengaturan repo yang berlaku di sebuah scope (project, folder, atau file; lihat projects.js),
+ * ditambah asalnya: owner* = tingkat yang mengaturnya, own = scope ini mengatur sendiri.
+ */
+export async function readSettings(scope) {
+  const e = await effectiveSetting('repo', scope);
+  return {
+    ...e.value,
+    own: e.own,
+    owner: e.owner.label,
+    ownerScope: e.owner.scope,
+    ownerKey: e.owner.key,
+    ownerLevel: e.owner.level,
+    ownerFolder: e.owner.folder || '',
+    ownerFile: e.owner.file || null,
+    projectId: e.node.project,
+  };
+}
+
+const normUrl = (u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+
+/**
+ * Token yang dipakai: MASK = token lama project ini; reuseTokenFrom = token project lain di server yang sama
+ * (alamat & penyedia harus sama, token tidak pernah lewat browser); selain itu token yang diketik.
+ */
+export async function resolveToken(scope, input, prev, provider, url) {
+  if (input.reuseTokenFrom) {
+    const src = (await tokenSources(String(scope))).find((x) => x.id === String(input.reuseTokenFrom));
+    if (!src) throw Object.assign(new Error('Sumber token tidak ditemukan atau belum punya token'), { status: 400 });
+    if (src.provider !== provider || src.url !== normUrl(url)) {
+      throw Object.assign(new Error(`Token “${src.name}” untuk alamat lain; hanya bisa dipakai di ${src.url}`), { status: 400 });
+    }
+    return (await ownSettingAt('repo', src.id)).token;
+  }
+  if (input.token === MASK) return prev.token;
+  return String(input.token ?? '').trim();
 }
 
 /** Untuk browser: token tidak pernah dikirim. */
 export const publicSettings = (s) => ({ ...s, token: s.token ? MASK : '', configured: isConfigured(s) });
 export const isConfigured = (s) => !!(s.url && s.project && s.token);
 
-export async function saveSettings(input) {
-  const prev = await readSettings();
+/** Simpan pengaturan repo milik scope ini; input.inherit = kembali ikut induk. */
+export async function saveSettings(scope, input) {
+  const n = await parseScope(scope);
+  if (input.inherit) {
+    await setOwnSetting('repo', n, undefined);
+    return readSettings(n);
+  }
+  // token disamarkan (********) = token yang berlaku sekarang (milik sendiri atau induk)
+  const prev = await readSettings(n);
   const clean = (v) => String(v ?? '').trim();
   const provider = input.provider === 'github' ? 'github' : 'gitlab';
+  const url = clean(input.url).replace(/\/+$/, '') || (provider === 'github' ? 'https://github.com' : '');
   const next = {
     provider,
-    url: clean(input.url).replace(/\/+$/, '') || (provider === 'github' ? 'https://github.com' : ''),
+    url,
     project: clean(input.project).replace(/^\/+|\/+$/g, ''),
     branch: clean(input.branch) || 'main',
     folder: clean(input.folder).replace(/^\/+|\/+$/g, '') || 'workflows',
-    // MASK = token lama dipertahankan
-    token: input.token === MASK ? prev.token : clean(input.token),
+    token: await resolveToken(scope, input, prev, provider, url),
   };
   const t = terms(next);
   if (next.url && !/^https?:\/\//i.test(next.url)) throw new Error(`Alamat ${t.name} harus diawali https:// (atau http://)`);
   if (provider === 'github' && next.project && !/^[^/\s]+\/[^/\s]+$/.test(next.project)) throw new Error('Repo GitHub ditulis owner/nama-repo, misal bank-qa/qanvas-skenario');
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(SETTINGS, JSON.stringify(next, null, 2), { mode: 0o600 });
-  return next;
+  await setOwnSetting('repo', n, next);
+  return readSettings(n);
 }
 
 /** Istilah per penyedia: nama, sebutan pengajuan, dan penanda nomornya. */
@@ -95,8 +163,8 @@ async function ensureBranch(gl, s, t) {
   throw Object.assign(new Error(`Branch “${s.branch}” tidak ada di ${t.name} (${s.project}). Periksa nama branch resmi di Pengaturan.`), { status: 400 });
 }
 
-async function client() {
-  const s = await readSettings();
+async function client(scope) {
+  const s = await readSettings(scope);
   if (!isConfigured(s)) throw Object.assign(new Error('Repository belum diatur. Isi penyedia, alamat, repo/project, dan token di panel Repository.'), { status: 400 });
   return { s, gl: repoClient(s), t: terms(s) };
 }
@@ -165,11 +233,15 @@ export function versionLabel(v) {
  * Status semua workflow lokal dan skenario yang hanya ada di repo.
  * state: official | behind | changed | diverged | review | new | conflict-name | remote-only
  */
-export async function repoStatus() {
-  const { s, gl } = await client();
+export async function repoStatus(scope) {
+  const { s, gl } = await client(scope);
+  const pid = s.projectId;
   const tree = (await gl.tree(s.branch, s.folder)).filter((f) => f.path.endsWith(REPO_EXT));
   const remote = new Map(tree.map((f) => [f.path, f.id]));
-  const list = await listWorkflows();
+  // workflow project ini yang memakai repo yang sama (diatur di tingkat yang sama: project, folder, atau file)
+  const inProject = (await listWorkflows()).filter((w) => w.project === pid);
+  const owners = await effectiveForWorkflows('repo', pid, inProject);
+  const list = inProject.filter((w) => nodeKey(owners.get(w.id).owner) === s.ownerKey);
   const items = [];
   const linked = new Set();
 
@@ -188,8 +260,16 @@ export async function repoStatus() {
         changedLink = true;
       }
     }
+    // pengajuan yang memindahkan file ke folder lain sudah digabung: file resmi kini di lokasi baru
+    if (link?.mr?.state === 'merged' && link.mr.path && link.mr.path !== link.path) {
+      link.path = link.mr.path;
+      changedLink = true;
+    }
 
-    const path = link?.path || `${s.folder}/${repoFileName(wf.name)}`;
+    // lokasi sesuai folder di Explorer; beda dengan lokasi resmi = dipindah tapi belum diajukan
+    const desired = repoPathFor(s, wf);
+    const path = link?.path || desired;
+    const moved = !!link && desired !== link.path && !(link.mr?.state === 'opened' && link.mr.path === desired);
     const remoteBlob = remote.get(path) || null;
     if (remoteBlob) linked.add(path);
 
@@ -202,8 +282,13 @@ export async function repoStatus() {
       changedLink = true;
     }
 
+    // pemindahan ke folder lain sedang direview: isi di lokasi lama bisa saja masih sama dengan versi resmi,
+    // tapi pengajuannya belum digabung (jangan dianggap resmi supaya catatan pengajuannya tidak hilang)
+    const pendingMove = !!link && link.mr?.state === 'opened' && !!link.mr.path && link.mr.path !== link.path;
+
     let state;
-    if (!link) state = remoteBlob ? (remoteBlob === mine ? 'official' : 'conflict-name') : 'new';
+    if (pendingMove) state = 'review';
+    else if (!link) state = remoteBlob ? (remoteBlob === mine ? 'official' : 'conflict-name') : 'new';
     else if (remoteBlob && remoteBlob === mine) state = 'official';
     else if (link.mr?.state === 'opened') state = 'review';
     else if (!remoteBlob) state = 'new';
@@ -212,6 +297,8 @@ export async function repoStatus() {
       const remoteChanged = remoteBlob !== link.blob;
       state = localChanged && remoteChanged ? 'diverged' : remoteChanged ? 'behind' : 'changed';
     }
+    if (moved && state === 'official') state = 'changed';
+    else if (moved && state === 'behind') state = 'diverged';
 
     // isi lokal sama dengan versi resmi: catat keterkaitannya (misal setelah MR digabung, atau file sama)
     if (state === 'official' && (!link || link.blob !== remoteBlob || link.version?.blob !== remoteBlob || link.mr)) {
@@ -224,6 +311,9 @@ export async function repoStatus() {
       id: wf.id,
       name: wf.name,
       path,
+      folder: folderOf(wf),
+      /** dipindah ke folder lain di Explorer, belum diajukan */
+      movedTo: moved ? desired : null,
       state,
       version: wf.repo?.version || null,
       versionLabel: versionLabel(wf.repo?.version),
@@ -233,9 +323,15 @@ export async function repoStatus() {
     });
   }
 
+  // skenario di repo yang belum ada di laptop ini: masuk ke folder yang memang memakai repo ini
+  const folderOwner = new Map();
   for (const f of tree) {
     if (linked.has(f.path) || items.some((i) => i.path === f.path)) continue;
-    items.push({ id: null, name: f.name.replace(REPO_EXT, ''), path: f.path, state: 'remote-only', version: null, versionLabel: '', mr: null });
+    if (s.ownerFile) continue; // repo khusus satu file: skenario lain tidak diambil ke sini
+    const folder = folderFromPath(s, f.path);
+    if (!folderOwner.has(folder)) folderOwner.set(folder, nodeKey(await ownerForFolder('repo', pid, folder)));
+    if (folderOwner.get(folder) !== s.ownerKey) continue;
+    items.push({ id: null, name: f.name.replace(REPO_EXT, ''), path: f.path, folder, state: 'remote-only', version: null, versionLabel: '', mr: null });
   }
   const project = await gl.project().catch(() => null);
   return { settings: publicSettings(s), project: project ? { name: project.path_with_namespace, url: project.web_url } : null, items };
@@ -245,13 +341,16 @@ export async function repoStatus() {
 
 /** Perubahan antara versi resmi (main) dan versi lokal, dalam bahasa biasa. */
 export async function repoDiff(id) {
-  const { s, gl } = await client();
-  const wf = scoped(await getWorkflow(id), s);
-  if (!wf) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
-  const file = wf.repo?.path || `${s.folder}/${repoFileName(wf.name)}`;
+  const found = await getWorkflow(id);
+  if (!found) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
+  const { s, gl } = await client(`w:${found.id}`);
+  const wf = scoped(found, s);
+  const desired = repoPathFor(s, wf);
+  const file = wf.repo?.path || desired;
   const remote = await gl.file(s.branch, file);
   const official = remote ? parseRepoFile(remote.content, file) : null;
   const local = repoDocument(wf);
+  const moved = wf.repo?.path && desired !== wf.repo.path ? [`Dipindah ke folder “${folderOf(wf) || '(langsung di project)'}”: ${wf.repo.path} → ${desired}`] : [];
   return {
     path: file,
     official: !!official,
@@ -260,7 +359,7 @@ export async function repoDiff(id) {
     after: local,
     officialLabel: wf.repo?.version ? versionLabel(wf.repo.version) : '',
     // yang akan berubah di versi resmi kalau perubahan lokal diajukan
-    mine: describeChanges(official, local),
+    mine: [...moved, ...describeChanges(official, local)],
     // yang akan berubah di laptop ini kalau versi resmi diambil
     theirs: official ? describeChanges(local, official) : [],
   };
@@ -273,11 +372,14 @@ export async function repoDiff(id) {
  * Kalau ada perubahan lokal yang belum diajukan: tanpa force → ditolak; keepCopy → perubahan disimpan dulu
  * sebagai workflow terpisah "… (draft saya)".
  */
-export async function repoPull({ id, path: file, force = false, keepCopy = false }) {
-  const { s, gl } = await client();
-  const local = id ? scoped(await getWorkflow(id), s) : null;
-  if (id && !local) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
-  const target = local?.repo?.path || file || (local ? `${s.folder}/${repoFileName(local.name)}` : null);
+export async function repoPull({ id, path: file, project = '', force = false, keepCopy = false }) {
+  const found = id ? await getWorkflow(id) : null;
+  if (id && !found) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
+  // workflow yang sudah ada: pengaturan repo yang berlaku untuknya; skenario baru: tingkat yang sedang dibuka
+  const { s, gl } = await client(found ? `w:${found.id}` : project);
+  const pid = found ? projectOf(found) : s.projectId;
+  const local = found ? scoped(found, s) : null;
+  const target = local?.repo?.path || file || (local ? repoPathFor(s, local) : null);
   if (!target || !target.endsWith(REPO_EXT) || target.includes('..')) throw Object.assign(new Error('File skenario tidak valid'), { status: 400 });
   const remote = await gl.file(s.branch, target);
   if (!remote) throw Object.assign(new Error(`${target} belum ada di versi resmi (${s.branch})`), { status: 404 });
@@ -291,7 +393,7 @@ export async function repoPull({ id, path: file, force = false, keepCopy = false
       return { needConfirm: true, changes: describeChanges(repoDocument(local), doc) };
     }
     if (dirty && keepCopy) {
-      copy = { ...structuredClone(local), id: newId(), name: `${local.name} (draft saya)`, repo: undefined, createdAt: new Date().toISOString() };
+      copy = { ...structuredClone(local), id: newId(), project: pid, name: `${local.name} (draft saya)`, repo: undefined, createdAt: new Date().toISOString() };
       await writeWorkflowRaw(copy);
     }
   }
@@ -313,6 +415,9 @@ export async function repoPull({ id, path: file, force = false, keepCopy = false
   const now = new Date().toISOString();
   const wf = {
     id: local?.id || newId(),
+    project: pid,
+    // workflow yang sudah ada tetap di foldernya; skenario baru masuk ke folder sesuai path di repo
+    folder: local ? folderOf(local) : folderFromPath(s, target),
     name: doc.name,
     nodes,
     edges: doc.edges || [],
@@ -337,18 +442,28 @@ const stamp = () => `${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 1
  * Kalau Merge Request-nya masih terbuka, perubahan tambahan dikirim ke branch yang sama.
  */
 export async function repoSubmit({ id, title, note }) {
-  const { s, gl, t } = await client();
-  const wf = scoped(await getWorkflow(id), s);
-  if (!wf) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
+  const found = await getWorkflow(id);
+  if (!found) throw Object.assign(new Error('Workflow tidak ditemukan'), { status: 404 });
+  const { s, gl, t } = await client(`w:${found.id}`);
+  const wf = scoped(found, s);
   const me = await gl.me();
-  const file = wf.repo?.path || `${s.folder}/${repoFileName(wf.name)}`;
+  // lokasi resmi (di branch utama) dan lokasi sesuai folder di Explorer
+  const officialPath = wf.repo?.path || null;
+  const file = repoPathFor(s, wf);
+  let mr = wf.repo?.mr?.state === 'opened' ? wf.repo.mr : null;
+  // lokasi file sekarang di branch yang akan di-commit (branch pengajuan bisa sudah memindahkannya)
+  const current = mr ? mr.path || officialPath : officialPath;
+  const moving = !!current && current !== file;
   const text = repoText(wf);
   const mine = blobOf(text);
-  const remote = await gl.file(s.branch, file);
-  const official = remote ? parseRepoFile(remote.content, file) : null;
+  const remote = await gl.file(s.branch, officialPath || file);
+  const official = remote ? parseRepoFile(remote.content, officialPath || file) : null;
 
-  if (remote && remote.blob === mine) {
+  if (remote && remote.blob === mine && !moving) {
     return { nothing: true, message: 'Tidak ada yang perlu diajukan: isinya sudah sama dengan versi resmi.' };
+  }
+  if (moving && (await gl.file(s.branch, file))) {
+    throw Object.assign(new Error(`Sudah ada skenario di ${file}. Ganti nama file atau pindahkan ke folder lain dulu.`), { status: 409 });
   }
   if (remote && !wf.repo?.path) {
     throw Object.assign(new Error(`Sudah ada skenario resmi dengan nama file ${file}. Ambil versi resmi itu dulu, atau ganti nama workflow ini kalau memang skenario yang berbeda.`), { status: 409 });
@@ -357,7 +472,8 @@ export async function repoSubmit({ id, title, note }) {
     throw Object.assign(new Error('Ada versi resmi yang lebih baru sejak Anda terakhir mengambil. Ambil versi resmi dulu (perubahan Anda bisa disimpan sebagai salinan), lalu terapkan lagi perubahan Anda.'), { status: 409 });
   }
 
-  const changes = describeChanges(official, repoDocument(wf));
+  const changes = [...(moving ? [`Dipindah: ${current} → ${file}`] : []), ...describeChanges(official, repoDocument(wf))];
+  const onlyMove = moving && remote?.blob === mine;
   const description = [
     `Diajukan dari QAnvas oleh **${me.name || me.username}**.`,
     note ? `\n${String(note).trim()}\n` : '',
@@ -369,21 +485,23 @@ export async function repoSubmit({ id, title, note }) {
     '_Password, token, dan nilai variabel rahasia tidak disimpan di repo._',
   ].join('\n');
 
-  let mr = wf.repo?.mr?.state === 'opened' ? wf.repo.mr : null;
   const updated = !!mr;
+  const previousPath = moving ? current : undefined;
+  const verb = onlyMove ? 'Pindahkan' : official ? 'Ubah' : 'Tambah';
   if (mr) {
     // Merge Request masih terbuka: tambah commit ke branch yang sama
-    await gl.commit({ branch: mr.branch, message: title || `Perbarui skenario: ${wf.name}`, path: file, content: text, create: false });
+    await gl.commit({ branch: mr.branch, message: title || `Perbarui skenario: ${wf.name}`, path: file, content: text, create: false, previousPath });
     await gl.updateMergeRequest(mr.iid, { description }).catch(() => null);
-    mr = { ...mr, blob: mine };
+    mr = { ...mr, blob: mine, path: file };
   } else {
     const branch = `qanvas/${me.username}/${repoFileName(wf.name).replace(REPO_EXT, '')}-${stamp()}`;
     await ensureBranch(gl, s, t);
-    await gl.commit({ branch, startBranch: s.branch, message: title || `${official ? 'Ubah' : 'Tambah'} skenario: ${wf.name}`, path: file, content: text, create: !remote });
-    const opened = await gl.openMergeRequest({ source: branch, target: s.branch, title: title || `${official ? 'Ubah' : 'Tambah'} skenario: ${wf.name}`, description });
-    mr = { iid: opened.iid, url: opened.web_url, branch, state: 'opened', blob: mine, ref: t.ref(opened.iid), term: t.mr };
+    await gl.commit({ branch, startBranch: s.branch, message: title || `${verb} skenario: ${wf.name}`, path: file, content: text, create: !remote && !moving, previousPath });
+    const opened = await gl.openMergeRequest({ source: branch, target: s.branch, title: title || `${verb} skenario: ${wf.name}`, description });
+    mr = { iid: opened.iid, url: opened.web_url, branch, state: 'opened', blob: mine, ref: t.ref(opened.iid), term: t.mr, path: file };
   }
-  wf.repo = { origin: originOf(s), path: file, blob: wf.repo?.blob || null, version: wf.repo?.version || null, mr };
+  // lokasi resmi baru berubah setelah pengajuan digabung (lihat repoStatus)
+  wf.repo = { origin: originOf(s), path: officialPath || file, blob: wf.repo?.blob || null, version: wf.repo?.version || null, mr };
   await writeWorkflowRaw(wf);
   return { mr, changes, updated };
 }
@@ -411,8 +529,8 @@ export function runVersion(wf) {
 const isScenario = (s, path) => !!path && path.startsWith(`${s.folder}/`) && path.endsWith(REPO_EXT);
 
 /** Merge Request terbuka ke branch resmi yang mengubah skenario. */
-export async function repoProposals() {
-  const { s, gl } = await client();
+export async function repoProposals(scope) {
+  const { s, gl } = await client(scope);
   const mrs = await gl.openMergeRequests(s.branch);
   const out = [];
   for (const mr of mrs) {
@@ -439,8 +557,8 @@ export async function repoProposals() {
 }
 
 /** Isi satu skenario di Merge Request (branch yang diajukan) dan di branch resmi. */
-export async function repoProposalFile({ iid, path }) {
-  const { s, gl, t } = await client();
+export async function repoProposalFile({ iid, path, project = '' }) {
+  const { s, gl, t } = await client(project);
   const mr = await gl.mergeRequest(Number(iid));
   if (!mr) throw Object.assign(new Error(`${t.mr} ${t.ref(iid)} tidak ditemukan`), { status: 404 });
   const files = await gl.mergeRequestFiles(mr.iid);

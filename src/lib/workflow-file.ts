@@ -1,10 +1,11 @@
-// File workflow QAnvas (.json): export ke file dan baca file untuk import.
+// File workflow QAnvas (.qanvas.json): export ke file dan baca file untuk import.
 // Password, token, dan passphrase tidak pernah ikut di file export.
 import { SECRET_FIELDS } from "@/shared/constants";
 import type { Edge, Workflow, WorkflowNode } from "@/shared/types";
 import type { WorkflowVar } from "@/shared/wfvars";
 import { NODE_METAS } from "@/components/nodes/metas";
 import { CURRENT_SYNTAX, upgradeWorkflow } from "@/shared/migrate";
+import { QANVAS_EXT, isQanvasFileName, notQanvasFileMessage } from "@/shared/qanvas-file";
 
 export interface WorkflowFile {
   name: string;
@@ -32,13 +33,18 @@ export function workflowFileText(wf: Workflow) {
   );
 }
 
-/** Nama file dari nama workflow, misal "Uji saldo nasabah" → "uji-saldo-nasabah.json". */
+/** Nama file dari nama workflow, misal "Uji saldo nasabah" → "uji-saldo-nasabah.qanvas.json". */
 export function workflowFileName(name: string) {
   const slug = name.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-");
-  return `${slug || "workflow"}.json`;
+  return `${slug || "workflow"}${QANVAS_EXT}`;
 }
 
-/** Unduh workflow sebagai file .json. */
+/** Hanya file .qanvas.json yang boleh diimpor. Melempar Error berisi pesan lengkap untuk pengguna. */
+export function checkWorkflowFileName(name: string) {
+  if (!isQanvasFileName(name)) throw new Error(notQanvasFileMessage(name));
+}
+
+/** Unduh workflow sebagai file .qanvas.json. */
 export function downloadWorkflow(wf: Workflow) {
   const blob = new Blob([workflowFileText(wf)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -58,14 +64,15 @@ export function parseWorkflowFile(text: string): WorkflowFile {
   try {
     j = JSON.parse(text);
   } catch {
-    throw new Error("file bukan JSON yang valid");
+    throw new Error("bukan JSON yang valid");
   }
   // file versi 1 memakai {acak:13} di Pola: ubah ke {{acak:13}}
   const raw = j as Partial<WorkflowFile> & { version?: number; syntax?: number };
   const o = raw && typeof raw === "object" && Array.isArray(raw.nodes)
     ? (upgradeWorkflow({ ...raw, syntax: raw.syntax ?? (Number(raw.version) >= 2 ? CURRENT_SYNTAX : 1) } as never) as Partial<WorkflowFile>)
     : raw;
-  if (!o || typeof o !== "object" || !Array.isArray(o.nodes)) throw new Error('isi file bukan workflow QAnvas (tidak ada daftar "nodes")');
+  if (!o || typeof o !== "object" || !Array.isArray(o.nodes)) throw new Error('tidak ada daftar kartu "nodes"');
+  if ((raw as { app?: unknown }).app !== "QAnvas") throw new Error('tidak ada penanda app "QAnvas"');
   const ids = new Set<string>();
   for (const [i, n] of o.nodes.entries()) {
     if (!n || typeof n.id !== "string" || typeof n.type !== "string") throw new Error(`kartu ke-${i + 1} tidak lengkap (id/type)`);
