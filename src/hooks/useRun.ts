@@ -26,6 +26,7 @@ export function useRun(flush: () => Promise<void>) {
         const s = useEditor.getState();
         if (ev.type === "log") s.log(ev.level, ev.msg, ev.t, startId, name);
         else if (ev.type === "node") s.setNodeStatus(ev.nodeId, ev.status);
+        else if (ev.type === "loop") s.setLoopProgress(ev.nodeId, { i: ev.i, n: ev.n, passed: ev.passed, failed: ev.failed, until: ev.until });
         else if (ev.type === "var") s.setVar(ev.name, { type: ev.vtype, preview: ev.preview, columns: ev.columns, count: ev.count, sample: ev.sample });
         else if (ev.type === "done") {
           es.close();

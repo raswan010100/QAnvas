@@ -147,7 +147,7 @@ function runMs(run) {
 
 /** Ringkasan untuk kolom komentar hasil di TestRail. */
 function comment(run, redact) {
-  const mark = { ok: '✓', failed: '✕', skipped: '–' };
+  const mark = { ok: '✓', failed: '✕', skipped: '–', retried: '↻' };
   const lines = [
     `QAnvas · ${run.workflowName}${run.scenarioVersion?.label ? ` · ${run.scenarioVersion.label}` : ''}`,
     `Status: ${run.status === 'passed' ? 'LULUS' : 'GAGAL'} · durasi ${fmtSecs(runMs(run))} · run ${run.id}`,

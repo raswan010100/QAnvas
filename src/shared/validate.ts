@@ -5,6 +5,7 @@ import {
 } from "./constants";
 import { GENERATOR_NAMES, parsePattern } from "./pattern";
 import { BUILTIN_NAMES } from "./wfvars";
+import { LOOP_MAX } from "./loop";
 import { isReadOnlySql } from "./sql";
 import type { NodeDataMap, NodeType, WorkflowNode } from "./types";
 
@@ -182,6 +183,28 @@ const rules: Rules = {
       else if (BUILTIN_NAMES.has(x.var.trim())) p.push(`${n}: "${x.var}" sudah dipakai variabel bawaan`);
       parsePattern(String(x.value ?? ""), []).errors.forEach((e) => p.push(`${n}: ${e}`));
     });
+    return p;
+  },
+  loop(d) {
+    const p: string[] = [];
+    const isVarRef = (v: unknown) => /^\s*\{\{[^{}]+\}\}\s*$/.test(String(v ?? ""));
+    const intIn = (v: unknown, min: number, max: number) => {
+      const x = Number(v);
+      return Number.isInteger(x) && x >= min && x <= max;
+    };
+    if (d.mode === "rows") {
+      const src = String(d.source ?? "").trim().replace(/^\{\{\s*|\s*\}\}$/g, "");
+      if (!src) p.push("pilih variabel tabel / daftar yang diulang");
+      else if (badVar(src)) p.push(`nama variabel "${src}" tidak valid`);
+      if (badVar(d.rowVar)) p.push("nama variabel baris belum diisi atau tidak valid");
+      else if (GENERATOR_NAMES.has(String(d.rowVar).trim()) || BUILTIN_NAMES.has(String(d.rowVar).trim())) p.push(`"${d.rowVar}" sudah dipakai, pakai nama lain untuk variabel baris`);
+    } else if (d.mode === "count") {
+      if (blank(d.count)) p.push("jumlah putaran kosong");
+      else if (!isVarRef(d.count) && !intIn(d.count, 1, LOOP_MAX)) p.push(`jumlah putaran harus 1–${LOOP_MAX}`);
+    } else if (d.mode === "until") {
+      if (!intIn(d.maxTries, 1, LOOP_MAX)) p.push(`maksimal percobaan harus 1–${LOOP_MAX}`);
+    } else p.push("cara mengulang tidak dikenal");
+    if (!blank(d.delaySec) && !(Number(d.delaySec) >= 0 && Number(d.delaySec) <= 3600)) p.push("jeda harus 0–3600 detik");
     return p;
   },
   report(d) {
