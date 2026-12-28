@@ -62,6 +62,10 @@ export function getPath(vars, path) {
       // {{tabel.kolom}} = daftar semua nilai di kolom itu, misal {{nasabah.nama}} → ["Budi", "Sari", …]
       const i = columnOf(v, p);
       v = v.rows.map((r) => r[i]);
+    } else if (v && typeof v === 'object' && !Array.isArray(v) && !(p in v)) {
+      // objek (mis. {{baris.username}} di kotak Ulangi): nama properti tidak peka huruf besar/kecil
+      const k = Object.keys(v).find((key) => key.toLowerCase() === p.toLowerCase());
+      v = k === undefined ? undefined : v[k];
     } else v = v[p];
   }
   if (v === undefined) {

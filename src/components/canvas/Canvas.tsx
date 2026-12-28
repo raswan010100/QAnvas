@@ -1,20 +1,23 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "@/stores/editor";
-import type { Edge, NodeType } from "@/shared/types";
+import type { Edge, NodeType, WorkflowNode } from "@/shared/types";
+import { LOOP_MIN_H, LOOP_MIN_W, loopMembers, nestedLoops } from "@/shared/loop";
+import { LoopFrame } from "./LoopFrame";
 import { cn } from "@/lib/utils";
 import { NodeCard } from "./NodeCard";
 import { DRAG_TYPE } from "./Palette";
 import { WireMenu } from "./WireMenu";
 import { Wires } from "./Wires";
-import { fitView, snap, zoomAt } from "./geometry";
+import { fitView, nodeBox, snap, zoomAt } from "./geometry";
 import { ZoomControls } from "./ZoomControls";
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; moved: boolean }
   | { kind: "move"; sx: number; sy: number; origins: Record<string, { x: number; y: number }>; moved: boolean }
   | { kind: "box"; sx: number; sy: number; base: string[] }
-  | { kind: "wire"; from: string };
+  | { kind: "wire"; from: string }
+  | { kind: "resize"; id: string; sx: number; sy: number; w0: number; h0: number; moved: boolean };
 
 /**
  * Kanvas: geser latar, pilih dan pindahkan kartu (sendiri-sendiri atau berkelompok), tarik kabel,
@@ -34,6 +37,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
   const zoom = useEditor((s) => s.zoom);
   const selection = useEditor((s) => s.selection);
   const status = useEditor((s) => s.status);
+  const loopProgress = useEditor((s) => s.loops);
   const { addNode, moveNodes, commitMove, select, toggleSelect, setSelection, selectFlow, setPan, setView, connect, removeSelection, disconnect } = useEditor.getState();
 
   // posisi pointer dalam koordinat kanvas (setelah digeser dan di-zoom)
@@ -72,6 +76,17 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       drag.current = { kind: "wire", from: id };
       return;
     }
+    // pegangan sudut kanan bawah kotak Ulangi: ubah ukuran bingkai
+    const resizeId = target.dataset.resize;
+    if (resizeId) {
+      const n = useEditor.getState().workflow.nodes.find((x) => x.id === resizeId);
+      if (!n) return;
+      select(resizeId);
+      const w = toWorld(e);
+      const { w: w0, h: h0 } = nodeBox(n);
+      drag.current = { kind: "resize", id: resizeId, sx: w.x, sy: w.y, w0, h0, moved: false };
+      return;
+    }
     if (id) {
       // Shift + klik: tambah / buang dari pilihan, tanpa menggeser
       if (e.shiftKey) {
@@ -82,7 +97,11 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       const st = useEditor.getState();
       const moving = st.selection.includes(id) ? st.selection : [id];
       if (!st.selection.includes(id)) select(id);
-      const origins = Object.fromEntries(st.workflow.nodes.filter((n) => moving.includes(n.id)).map((n) => [n.id, { ...n.position }]));
+      // kotak Ulangi ikut membawa kartu di dalamnya
+      const members = loopMembers(st.workflow.nodes);
+      const withInside = new Set(moving);
+      for (const [child, loop] of members) if (moving.includes(loop)) withInside.add(child);
+      const origins = Object.fromEntries(st.workflow.nodes.filter((n) => withInside.has(n.id)).map((n) => [n.id, { ...n.position }]));
       const w = toWorld(e);
       drag.current = { kind: "move", sx: w.x, sy: w.y, origins, moved: false };
       return;
@@ -113,6 +132,15 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       setBox({ x1: d.sx, y1: d.sy, x2: w.x, y2: w.y });
     } else if (d.kind === "wire") {
       setPending({ from: d.from, ...toWorld(e) });
+    } else if (d.kind === "resize") {
+      const w = toWorld(e);
+      d.moved = true;
+      const width = Math.max(LOOP_MIN_W, snap(d.w0 + w.x - d.sx));
+      const height = Math.max(LOOP_MIN_H, snap(d.h0 + w.y - d.sy));
+      // seperti menggeser: diubah tanpa menyimpan, disimpan sekali saat dilepas
+      useEditor.setState((s) => ({
+        workflow: { ...s.workflow, nodes: s.workflow.nodes.map((n) => (n.id === d.id ? ({ ...n, data: { ...n.data, width, height } } as WorkflowNode) : n)) },
+      }));
     } else {
       d.moved = true;
       setPan({ x: e.clientX - d.sx, y: e.clientY - d.sy });
@@ -127,7 +155,7 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-node]");
       if (target?.dataset.node) connect(d.from, target.dataset.node);
       setPending(null);
-    } else if (d.kind === "move") {
+    } else if (d.kind === "move" || d.kind === "resize") {
       if (d.moved) commitMove();
     } else if (d.kind === "box") {
       const w = toWorld(e);
@@ -145,7 +173,8 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     return useEditor.getState().workflow.nodes
       .filter((n) => {
         const el = ref.current?.querySelector<HTMLElement>(`[data-node="${n.id}"]`);
-        const w = el?.offsetWidth ?? 236, h = el?.offsetHeight ?? 56;
+        const box = n.type === "loop" ? nodeBox(n) : null;
+        const w = box?.w ?? el?.offsetWidth ?? 236, h = box?.h ?? el?.offsetHeight ?? 56;
         return n.position.x < r && n.position.x + w > l && n.position.y < b && n.position.y + h > t;
       })
       .map((n) => n.id);
@@ -260,6 +289,11 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [removeSelection, disconnect, select, wireMenu]);
 
+  // jumlah kartu di setiap kotak Ulangi
+  const memberCount = new Map<string, number>();
+  for (const loop of loopMembers(nodes).values()) memberCount.set(loop, (memberCount.get(loop) ?? 0) + 1);
+  const nested = nestedLoops(nodes);
+
   return (
     <main
       ref={ref}
@@ -274,10 +308,18 @@ export function Canvas({ overlay }: { overlay?: React.ReactNode }) {
       onDrop={onDrop}
     >
       <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+        {/* kotak Ulangi di lapisan paling belakang, lalu kabel, lalu kartu */}
+        {nodes
+          .filter((n): n is WorkflowNode<"loop"> => n.type === "loop")
+          .map((n) => (
+            <LoopFrame key={n.id} node={n} selected={selection.includes(n.id)} status={status[n.id]} progress={loopProgress[n.id]} count={memberCount.get(n.id) ?? 0} nested={nested.has(n.id)} />
+          ))}
         <Wires pending={pending} selected={wireMenu?.edge ?? null} onSelect={onSelectWire} />
-        {nodes.map((n) => (
-          <NodeCard key={n.id} node={n} selected={selection.includes(n.id)} status={status[n.id]} />
-        ))}
+        {nodes
+          .filter((n) => n.type !== "loop")
+          .map((n) => (
+            <NodeCard key={n.id} node={n} selected={selection.includes(n.id)} status={status[n.id]} />
+          ))}
         {box && (
           <div
             className="pointer-events-none absolute rounded border border-accent bg-accent/10"

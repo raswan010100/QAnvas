@@ -2,7 +2,7 @@
 import { useEditor } from "@/stores/editor";
 import { cn } from "@/lib/utils";
 import type { Edge } from "@/shared/types";
-import { NODE_WIDTH, PORT_Y, wirePath } from "./geometry";
+import { PORT_Y, nodeBox, wirePath } from "./geometry";
 
 const sameEdge = (a: Edge | null, b: Edge) => !!a && a.from === b.from && a.to === b.to;
 
@@ -22,7 +22,8 @@ export function Wires({ pending, selected, onSelect }: {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const out = (id: string) => {
     const n = byId.get(id)!;
-    return { x: n.position.x + NODE_WIDTH, y: n.position.y + PORT_Y };
+    // kotak Ulangi: titik keluar di tepi kanan bingkai
+    return { x: n.position.x + nodeBox(n).w, y: n.position.y + PORT_Y };
   };
   const inn = (id: string) => {
     const n = byId.get(id)!;

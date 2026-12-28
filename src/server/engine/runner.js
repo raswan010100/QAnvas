@@ -20,6 +20,7 @@ import setvar from './nodes/setvar.js';
 import { GENERATOR_NAMES } from '@/shared/pattern';
 import { VAR_NAME, interpolate, interpolateDeep, resolveValue, preview, typeOf, isTable } from './vars.js';
 import { toRowTable } from '@/shared/table';
+import { LOOP_MAX, loopMembers, nestedLoops } from '@/shared/loop';
 import { builtinValues, rawValue, varProblems } from '@/shared/wfvars';
 import { parseCaseIds } from '@/shared/testrail';
 import { sendRunToTestRail } from '../testrail/service.js';
@@ -31,6 +32,51 @@ const FINAL = new Set(['report']);
 const LAZY = new Set(['scenario', 'database', 'verify', 'setvar']);
 // runId -> run, disimpan di globalThis supaya tetap satu walau modul dimuat ulang (hot reload / beberapa route)
 export const runs = (globalThis.__qaflowRuns ??= new Map());
+
+/**
+ * Kotak Ulangi: isi kotak digabung ke kotaknya, jadi urutan luar melihat kotak sebagai satu kartu.
+ * Sambungan dari luar ke kartu di dalam kotak (atau sebaliknya) dianggap sambungan ke kotak itu.
+ */
+function collapsed(wf) {
+  const members = loopMembers(wf.nodes || []);
+  if (!members.size) return { graph: wf, members };
+  const map = (id) => members.get(id) ?? id;
+  const seen = new Set();
+  const edges = [];
+  for (const e of wf.edges || []) {
+    const from = map(e.from), to = map(e.to);
+    if (from === to || seen.has(`${from}>${to}`)) continue;
+    seen.add(`${from}>${to}`);
+    edges.push({ from, to });
+  }
+  return { graph: { ...wf, nodes: wf.nodes.filter((n) => !members.has(n.id)), edges }, members };
+}
+
+/** Isi kotak Ulangi dalam urutan jalan (mengikuti sambungan di dalam kotak; yang lepas: dari kiri atas). */
+export function loopBody(wf, loopId, members = loopMembers(wf.nodes || [])) {
+  const inside = wf.nodes.filter((n) => members.get(n.id) === loopId);
+  const ids = new Set(inside.map((n) => n.id));
+  const byId = new Map(inside.map((n) => [n.id, n]));
+  const edges = (wf.edges || []).filter((e) => ids.has(e.from) && ids.has(e.to));
+  const indeg = new Map(inside.map((n) => [n.id, 0]));
+  edges.forEach((e) => indeg.set(e.to, indeg.get(e.to) + 1));
+  const pos = (id) => byId.get(id).position;
+  const byPlace = (a, b) => pos(a).x - pos(b).x || pos(a).y - pos(b).y;
+  const queue = inside.map((n) => n.id).filter((id) => indeg.get(id) === 0).sort(byPlace);
+  const out = [];
+  while (queue.length) {
+    const id = queue.shift();
+    out.push(byId.get(id));
+    const next = [];
+    edges.filter((e) => e.from === id).forEach((e) => {
+      indeg.set(e.to, indeg.get(e.to) - 1);
+      if (indeg.get(e.to) === 0) next.push(e.to);
+    });
+    queue.push(...next.sort(byPlace));
+  }
+  if (out.length < inside.length) throw new Error('Isi kotak Ulangi berisi sambungan melingkar');
+  return out;
+}
 
 /**
  * Kartu awal run. startId = kartu Start yang dipilih (tombol ▶ di kartu itu).
@@ -61,7 +107,9 @@ function reachable(wf, roots) {
 }
 
 /** Urutan eksekusi: semua kartu yang tersambung ke kartu Start yang dipilih, dalam urutan topologis. */
-export function executionOrder(wf, startId) {
+export function executionOrder(original, startId) {
+  // isi kotak Ulangi dijalankan oleh kotaknya (lihat runLoop)
+  const wf = collapsed(original).graph;
   const byId = new Map(wf.nodes.map((n) => [n.id, n]));
   // 1) kartu yang terjangkau dari kartu Start
   const reach = reachable(wf, runRoots(wf, startId));
@@ -115,8 +163,9 @@ function testrailLinks(wf, startId) {
  * Kartu Report yang akan dijalankan oleh run dari kartu Start ini (yang tersambung ke alurnya).
  * Dipakai juga sebelum run dimulai, untuk memastikan folder report sudah ditentukan.
  */
-export function reportCards(wf, startId) {
+export function reportCards(original, startId) {
   try {
+    const wf = collapsed(original).graph;
     const reach = reachable(wf, runRoots(wf, startId));
     return wf.nodes.filter((n) => FINAL.has(n.type) && reach.has(n.id));
   } catch {
@@ -186,7 +235,15 @@ function emit(run, event) {
   run.emitter.emit('event', event);
 }
 
+const sleep = (ms, signal) =>
+  new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+  });
+
 async function execute(run, wf) {
+  /** putaran kotak Ulangi yang sedang berjalan (null di luar kotak) */
+  const loopNow = { iter: null };
   const runDir = path.join(dirs.runs, run.id);
   await fs.mkdir(runDir, { recursive: true });
   // nilai variabel workflow yang ditandai rahasia tidak boleh muncul di log
@@ -201,7 +258,8 @@ async function execute(run, wf) {
     runDir,
     browser: null,
     context: null,
-    log: (level, msg, nodeId) => emit(run, { type: 'log', t: Date.now(), level, msg: redact(msg), nodeId }),
+    // iter = putaran kotak Ulangi yang sedang berjalan (untuk memisahkan log per putaran di report)
+    log: (level, msg, nodeId) => emit(run, { type: 'log', t: Date.now(), level, msg: redact(msg), nodeId, ...(loopNow.iter ? { iter: loopNow.iter } : {}) }),
     vars: {},
     softFailures: [],
     run,
@@ -211,7 +269,7 @@ async function execute(run, wf) {
   run.ctx = ctx;
   ctx.interp = (s) => interpolate(s, ctx.vars);
   ctx.resolve = (s) => resolveValue(s, ctx.vars);
-  ctx.setVar = (name, value, nodeId) => {
+  ctx.setVar = (name, value, nodeId, quiet = false) => {
     const n = String(name || '').trim();
     if (!VAR_NAME.test(n)) throw new Error(`nama variabel "${n}" tidak valid (pakai huruf, angka, garis bawah; tidak diawali angka)`);
     if (GENERATOR_NAMES.has(n)) throw new Error(`nama variabel "${n}" dipakai untuk pembuat nilai {{${n}:…}}, pakai nama lain`);
@@ -222,7 +280,7 @@ async function execute(run, wf) {
     const info = { type: typeOf(value), preview: redact(preview(value, 300)), ...t };
     run.vars[n] = info;
     emit(run, { type: 'var', name: n, vtype: info.type, preview: info.preview, columns: info.columns, count: info.count, sample: info.sample });
-    ctx.log('info', `     {{${n}}} = ${preview(value)}`, nodeId);
+    if (!quiet) ctx.log('info', `     {{${n}}} = ${preview(value)}`, nodeId);
   };
   const setNode = (nodeId, status) => {
     run.nodes[nodeId] = status;
@@ -230,8 +288,21 @@ async function execute(run, wf) {
   };
 
   /** Jalankan satu kartu dan catat hasilnya di run.results. Melempar error kalau kartu gagal. */
-  const runNode = async (node) => {
-    const res = { nodeId: node.id, type: node.type, name: node.data?.name || node.type, status: 'running', startedAt: new Date().toISOString(), ms: 0, error: null, summary: null, details: {} };
+  const runNode = async (node, iter = null) => {
+    const base = node.data?.name || node.type;
+    const res = {
+      nodeId: node.id,
+      type: node.type,
+      // di dalam kotak Ulangi: hasil per putaran
+      name: iter ? `${base} · putaran ${iter.i}/${iter.n}` : base,
+      ...(iter ? { iteration: iter.i, loopId: iter.loopId } : {}),
+      status: 'running',
+      startedAt: new Date().toISOString(),
+      ms: 0,
+      error: null,
+      summary: null,
+      details: {},
+    };
     run.results.push(res);
     setNode(node.id, 'running');
     ctx.log('info', `▶ ${res.name}`, node.id);
@@ -275,6 +346,162 @@ async function execute(run, wf) {
     ctx.log('ok', `✓ ${res.name} selesai (${secs} dtk)`, node.id);
   };
 
+  const nested = nestedLoops(wf.nodes || []);
+  const members = loopMembers(wf.nodes || []);
+
+  /**
+   * Kotak Ulangi: jalankan isinya berulang — untuk setiap baris tabel/daftar, N kali, atau sampai berhasil.
+   * Putaran yang gagal: lanjut (kegagalan dicatat, run berakhir gagal) atau hentikan run (onFail = stop).
+   */
+  const runLoop = async (node) => {
+    const d = node.data || {};
+    const name = d.name || 'Ulangi';
+    const res = { nodeId: node.id, type: 'loop', name, status: 'running', startedAt: new Date().toISOString(), ms: 0, error: null, summary: null, details: {} };
+    run.results.push(res);
+    setNode(node.id, 'running');
+    const t0 = Date.now();
+    const finish = (status, extra = {}) => {
+      Object.assign(res, { status, ms: Date.now() - t0 }, extra);
+      setNode(node.id, status);
+    };
+    const fail = (msg) => {
+      finish('failed', { error: msg });
+      return new Error(msg);
+    };
+    const p = problems(node);
+    if (p.length) throw fail(`Kotak "${name}" belum lengkap: ${p.join(', ')}`);
+    if (nested.has(node.id)) throw fail(`Kotak "${name}" bersarang dengan kotak Ulangi lain (kotak di dalam kotak belum didukung) — pindahkan kotak yang di dalam keluar`);
+    let body;
+    try {
+      body = loopBody(wf, node.id, members);
+    } catch (e) {
+      throw fail(e.message);
+    }
+
+    // berapa putaran, dan nilai {{baris}} setiap putaran
+    let total;
+    let rows = null;
+    const rowVar = String(d.rowVar || 'baris').trim();
+    if (d.mode === 'rows') {
+      const src = String(d.source || '').trim().replace(/^\{\{\s*|\s*\}\}$/g, '');
+      if (!(src in ctx.vars)) throw fail(`{{${src}}} belum ada. Isi dulu lewat kartu sebelum kotak ini (Baca File, Database, Set Variabel), atau di menu Variabel.`);
+      const table = toRowTable(ctx.vars[src]);
+      if (!table) throw fail(`{{${src}}} bukan tabel atau daftar, jadi tidak bisa diulang per baris`);
+      rows = table.list ? table.rows.map((r) => r[0]) : table.rows.map((r) => Object.fromEntries(table.columns.map((c, i) => [c, r[i]])));
+      total = rows.length;
+      if (total > LOOP_MAX) throw fail(`{{${src}}} berisi ${total} baris; batas kotak Ulangi ${LOOP_MAX} putaran`);
+    } else if (d.mode === 'count') {
+      total = Number(ctx.interp(String(d.count ?? '')));
+      if (!Number.isInteger(total) || total < 1 || total > LOOP_MAX) throw fail(`jumlah putaran "${d.count}" → ${total}; harus bilangan bulat 1–${LOOP_MAX}`);
+    } else {
+      total = Number(d.maxTries);
+    }
+    const until = d.mode === 'until';
+    const delay = Math.max(0, Number(d.delaySec) || 0);
+    const stopOnFail = d.onFail === 'stop';
+    const what = until ? `ulangi sampai berhasil (maks ${total} kali)` : rows ? `${total} baris dari {{${String(d.source).replace(/[{}]/g, '').trim()}}}` : `${total} kali`;
+    ctx.log('info', `▶ ${name}: ${what}${delay ? `, jeda ${delay} dtk` : ''}`, node.id);
+    if (!body.length) {
+      ctx.log('warn', `Kotak "${name}" kosong — seret kartu ke dalam bingkainya`, node.id);
+      finish('ok', { summary: 'kosong' });
+      return;
+    }
+    if (!total) {
+      ctx.log('warn', `${name}: tidak ada baris untuk diulang — isi kotak dilewati`, node.id);
+      finish('ok', { summary: '0 baris' });
+      return;
+    }
+
+    let passed = 0;
+    let failed = 0;
+    let done = 0;
+    // ringkasan per putaran untuk report: data baris, status, durasi, alasan gagal
+    const iterations = [];
+    res.details.loop = { mode: d.mode, rowVar: rows ? rowVar : null, iterations };
+    let succeeded = false;
+    const progress = () => emit(run, { type: 'loop', nodeId: node.id, i: done, n: total, passed, failed, until });
+    try {
+      for (let i = 1; i <= total; i++) {
+        if (run.cancelled) break;
+        if (i > 1 && delay) await sleep(delay * 1000, run.abort.signal);
+        if (run.cancelled) break;
+        if (d.freshBrowser && ctx.browser) {
+          await ctx.browser.close().catch(() => {});
+          ctx.browser = null;
+          ctx.context = null;
+        }
+        ctx.setVar('putaran', i, node.id, true);
+        ctx.setVar('jumlah_putaran', total, node.id, true);
+        if (rows) ctx.setVar(rowVar, rows[i - 1], node.id, true);
+        loopNow.iter = i;
+        ctx.log('info', `↻ ${until ? 'Percobaan' : 'Putaran'} ${i}/${total}${rows ? ` · {{${rowVar}}} = ${preview(rows[i - 1], 140)}` : ''}`, node.id);
+        const softBefore = ctx.softFailures.length;
+        const it0 = Date.now();
+        const rec = { i, label: rows ? preview(rows[i - 1], 160) : '', status: 'ok', ms: 0, error: null };
+        iterations.push(rec);
+        let error = null;
+        for (const b of body) {
+          if (run.cancelled) break;
+          try {
+            await runNode(b, { i, n: total, loopId: node.id });
+          } catch (e) {
+            error = e;
+            break;
+          }
+        }
+        rec.ms = Date.now() - it0;
+        if (run.cancelled) {
+          rec.status = 'skipped';
+          break;
+        }
+        done = i;
+        const softNew = ctx.softFailures.length - softBefore;
+        if (error || softNew) {
+          rec.status = until && i < total ? 'retried' : 'failed';
+          rec.error = error ? error.message : ctx.softFailures.slice(softBefore).join(' · ');
+        }
+        if (!error && !softNew) {
+          passed++;
+          progress();
+          if (until) {
+            succeeded = true;
+            ctx.log('ok', `✓ ${name}: berhasil di percobaan ${i}/${total}`, node.id);
+            break;
+          }
+          continue;
+        }
+        failed++;
+        progress();
+        const why = error ? error.message : `${softNew} verifikasi gagal`;
+        if (until && i < total) {
+          // belum berhasil: kegagalan percobaan ini tidak dihitung, coba lagi
+          ctx.softFailures.splice(softBefore);
+          for (const r of run.results) if (r.loopId === node.id && r.iteration === i && r.status === 'failed') r.status = 'retried';
+          ctx.log('warn', `${name}: percobaan ${i}/${total} belum berhasil (${why}) — coba lagi${delay ? ` dalam ${delay} dtk` : ''}`, node.id);
+          continue;
+        }
+        const msg = until ? `${name}: belum berhasil setelah ${total} percobaan (${why})` : `${name} putaran ${i}/${total}: ${why}`;
+        if (stopOnFail) throw fail(msg);
+        if (error) ctx.softFailures.push(msg);
+        if (!until) ctx.log('error', `✕ ${msg} — lanjut ke putaran berikutnya`, node.id);
+      }
+    } finally {
+      loopNow.iter = null;
+    }
+    if (run.cancelled) {
+      finish('skipped');
+      return;
+    }
+    const summary = until
+      ? succeeded
+        ? `berhasil di percobaan ${done}/${total}`
+        : `belum berhasil setelah ${total} percobaan`
+      : `${passed} lulus · ${failed} gagal dari ${total}`;
+    const ok = until ? succeeded : failed === 0;
+    finish(ok ? 'ok' : 'failed', { summary, ...(ok ? {} : { soft: true }) });
+    ctx.log(ok ? 'ok' : 'error', `${ok ? '✓' : '✕'} ${name}: ${summary}`, node.id);
+  };
+
   let order = [];
   try {
     loadWorkflowVars(wf, ctx, run, secrets);
@@ -285,7 +512,8 @@ async function execute(run, wf) {
     if (!order.length) throw new Error('Tidak ada kartu untuk dijalankan');
     for (const node of order) {
       if (run.cancelled) break;
-      await runNode(node);
+      if (node.type === 'loop') await runLoop(node);
+      else await runNode(node);
     }
     if (run.cancelled) {
       run.status = 'stopped';

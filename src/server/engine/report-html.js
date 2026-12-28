@@ -5,11 +5,14 @@
 const TYPE_LABEL = {
   start: 'Start', upload: 'Upload File', download: 'Download File', generate: 'Generate File', database: 'Database',
   scenario: 'Skenario', readfile: 'Baca File', verify: 'Verify', api: 'Hit API', job: 'Hit Job', report: 'Generate Report',
+  setvar: 'Set Variabel', loop: 'Ulangi',
 };
 const STATUS = {
   ok: { label: 'Lulus', cls: 'ok' },
   failed: { label: 'Gagal', cls: 'fail' },
   skipped: { label: 'Tidak dijalankan', cls: 'skip' },
+  // percobaan kotak Ulangi (mode sampai berhasil) yang gagal lalu diulang
+  retried: { label: 'Diulang', cls: 'skip' },
   running: { label: 'Berjalan', cls: 'skip' },
 };
 
@@ -149,8 +152,21 @@ function cardSection(r, i, run, images, opts) {
       .join('')}</div>`);
   }
 
+  // kotak Ulangi: tabel per putaran
+  const loop = r.details?.loop;
+  if (loop?.iterations?.length) {
+    const head = loop.rowVar ? `{{${esc(loop.rowVar)}}}` : '';
+    parts.push(`<table class="grid"><thead><tr><th class="num">${loop.mode === 'until' ? 'Percobaan' : 'Putaran'}</th>${head ? `<th>${head}</th>` : ''}<th>Status</th><th class="num">Durasi</th><th>Keterangan</th></tr></thead><tbody>${loop.iterations
+      .map(
+        (x) =>
+          `<tr class="${x.status === 'failed' ? 'row-fail' : ''}"><td class="num">${x.i}</td>${head ? `<td class="mono wrap">${esc(x.label)}</td>` : ''}<td>${badge(x.status)}</td><td class="num">${x.status === 'skipped' ? '-' : duration(x.ms)}</td><td class="wrap">${esc(x.error || '')}</td></tr>`,
+      )
+      .join('')}</tbody></table>`);
+  }
+
   if (opts.logs) {
-    const logs = run.logs.filter((l) => l.nodeId === r.nodeId);
+    // kartu di dalam kotak Ulangi: hanya log putaran ini
+    const logs = run.logs.filter((l) => l.nodeId === r.nodeId && (r.iteration == null || l.iter === r.iteration));
     if (logs.length) {
       const open = opts.print || r.status === 'failed' ? ' open' : '';
       parts.push(`<details${open}><summary>Log (${logs.length} baris)</summary><pre class="log">${logs
@@ -160,6 +176,7 @@ function cardSection(r, i, run, images, opts) {
   }
 
   if (r.status === 'skipped') parts.push(`<p class="muted">Kartu ini tidak dijalankan karena run berhenti sebelum sampai ke sini.</p>`);
+  if (r.status === 'retried') parts.push(`<p class="muted">Percobaan ini gagal lalu diulang oleh kotak Ulangi (tidak dihitung gagal).</p>`);
 
   return `<section class="card" id="kartu-${i + 1}">
     <div class="card-head">

@@ -14,7 +14,8 @@ export type NodeType =
   | "api"
   | "job"
   | "report"
-  | "setvar";
+  | "setvar"
+  | "loop";
 
 export type Protocol = "sftp" | "ftp" | "ftps" | "http";
 export type Destination = "run" | "folder";
@@ -312,6 +313,35 @@ export interface JobData {
   saves: JobSave[];
 }
 
+/** Cara mengulang isi kotak Ulangi. */
+export type LoopMode = "rows" | "count" | "until";
+
+/**
+ * Kotak "Ulangi": bingkai di kanvas; kartu di dalamnya dijalankan berulang.
+ * rows = sekali untuk setiap baris tabel / item daftar, count = N kali, until = sampai berhasil.
+ */
+export interface LoopData {
+  name: string;
+  mode: LoopMode;
+  /** rows: nama variabel tabel / daftar, misal users (dari Baca File, Database, Set Variabel) */
+  source: string;
+  /** rows: nama variabel untuk baris yang sedang diproses, misal baris → {{baris.username}} */
+  rowVar: string;
+  /** count: jumlah putaran (angka atau {{variabel}}) */
+  count: number | string;
+  /** until: maksimal percobaan */
+  maxTries: number | string;
+  /** jeda antar putaran (detik), dipakai juga oleh until */
+  delaySec: number | string;
+  /** saat sebuah putaran gagal: lanjut ke putaran berikutnya, atau hentikan run */
+  onFail: "continue" | "stop";
+  /** tutup browser di awal setiap putaran (mis. login dengan akun berbeda) */
+  freshBrowser: boolean;
+  /** ukuran bingkai di kanvas */
+  width: number;
+  height: number;
+}
+
 export interface NodeDataMap {
   start: StartData;
   upload: UploadData;
@@ -325,6 +355,7 @@ export interface NodeDataMap {
   job: JobData;
   report: ReportData;
   setvar: SetVarData;
+  loop: LoopData;
 }
 
 export interface WorkflowNode<T extends NodeType = NodeType> {
@@ -472,4 +503,15 @@ export type RunEvent =
   | { type: "log"; t: number; level: LogLevel; msg: string; nodeId?: string }
   | { type: "node"; nodeId: string; status: NodeStatus }
   | { type: "var"; name: string; vtype: string; preview: string; columns?: string[]; count?: number; sample?: unknown[][] }
-  | { type: "done"; status: "passed" | "failed" };
+  | { type: "done"; status: "passed" | "failed" }
+  /** kemajuan kotak Ulangi: putaran ke-i dari n selesai */
+  | { type: "loop"; nodeId: string; i: number; n: number; passed: number; failed: number; until?: boolean };
+
+/** Kemajuan kotak Ulangi yang sedang / sudah berjalan, untuk ditampilkan di bingkainya. */
+export interface LoopProgress {
+  i: number;
+  n: number;
+  passed: number;
+  failed: number;
+  until?: boolean;
+}

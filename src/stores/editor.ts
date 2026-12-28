@@ -1,6 +1,7 @@
 // State editor: workflow yang sedang dibuka, pilihan kartu, dan hasil run (status, log, variabel).
 import { create } from "zustand";
-import type { Edge, LogLevel, NodeDataMap, NodeStatus, NodeType, Workflow, WorkflowNode } from "@/shared/types";
+import type { Edge, LogLevel, LoopProgress, NodeDataMap, NodeStatus, NodeType, Workflow, WorkflowNode } from "@/shared/types";
+import { loopMembers } from "@/shared/loop";
 import { NODE_METAS, nodeDefaults } from "@/components/nodes/metas";
 import { readGroup, writeGroup, type CopiedGroup, type CopiedNode } from "@/lib/card-clipboard";
 import { SECRET_FIELDS } from "@/shared/constants";
@@ -23,11 +24,16 @@ function groupOf(wf: Workflow, ids: string[]): CopiedGroup | null {
 export function flowOf(wf: Workflow, startId: string): string[] {
   const seen = new Set<string>();
   const queue = [startId];
+  // kotak Ulangi dan isinya dianggap satu: sampai ke salah satunya = sampai ke semuanya
+  const members = loopMembers(wf.nodes);
   while (queue.length) {
     const id = queue.shift()!;
     if (seen.has(id) || !wf.nodes.some((n) => n.id === id)) continue;
     seen.add(id);
     wf.edges.filter((e) => e.from === id).forEach((e) => queue.push(e.to));
+    const loop = members.get(id);
+    if (loop) queue.push(loop);
+    for (const [child, l] of members) if (l === id) queue.push(child);
   }
   return [...seen];
 }
@@ -86,6 +92,8 @@ interface EditorState {
   /** run per kartu Start (beberapa alur bisa berjalan bersamaan); status/logs/vars di bawah gabungan semua run */
   runs: Record<string, RunInfo>;
   status: Record<string, NodeStatus>;
+  /** kemajuan kotak Ulangi per id kotak */
+  loops: Record<string, LoopProgress>;
   logs: LogEntry[];
   vars: Record<string, RunVar>;
 
@@ -132,6 +140,7 @@ interface EditorState {
   finishRun: (startId: string) => void;
   log: (level: LogLevel, msg: string, t?: number, startId?: string | null, startName?: string) => void;
   setNodeStatus: (id: string, status: NodeStatus) => void;
+  setLoopProgress: (id: string, p: LoopProgress) => void;
   setVar: (name: string, v: RunVar) => void;
 }
 
@@ -205,6 +214,7 @@ export const useEditor = create<EditorState>((set, get) => {
     revision: 0,
     runs: {},
     status: {},
+    loops: {},
     logs: [],
     vars: {},
 
@@ -217,6 +227,7 @@ export const useEditor = create<EditorState>((set, get) => {
         saveState: "idle",
         runs: {},
         status: {},
+        loops: {},
         logs: [{ t: Date.now(), level: "info", msg: "Siap. Tekan ▶ di kartu Start untuk menjalankan workflow." }],
         vars: {},
       }),
@@ -336,11 +347,16 @@ export const useEditor = create<EditorState>((set, get) => {
         // bersihkan status & log alur ini saja (run alur lain tetap berjalan)
         const flow = new Set(flowOf(s.workflow, startId));
         const status = { ...s.status };
-        for (const id of flow) delete status[id];
+        const loops = { ...s.loops };
+        for (const id of flow) {
+          delete status[id];
+          delete loops[id];
+        }
         status[startId] = "running";
         return {
           runs: { ...s.runs, [startId]: { runId: null, running: true, name } },
           status,
+          loops,
           logs: s.logs.filter((l) => l.startId !== startId),
         };
       }),
@@ -356,6 +372,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }),
     log: (level, msg, t = Date.now(), startId = null, startName) => set((s) => ({ logs: [...s.logs, { t, level, msg, startId, startName }] })),
     setNodeStatus: (id, status) => set((s) => ({ status: { ...s.status, [id]: status } })),
+    setLoopProgress: (id, p) => set((s) => ({ loops: { ...s.loops, [id]: p } })),
     setVar: (name, v) => set((s) => ({ vars: { ...s.vars, [name]: v } })),
   };
 });
